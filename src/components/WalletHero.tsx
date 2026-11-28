@@ -130,7 +130,7 @@ export default function WalletHero({ wallets, compact = false }: Props) {
           {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
         </button>
       </div>
-      <div className={cn("num mt-2 font-semibold leading-none", compact ? "text-[46px]" : "text-[60px]")}>
+      <div className={cn("num mt-2 font-semibold leading-none", compact ? "text-[46px]" : "text-[44px] sm:text-[60px]")}>
         {hidden ? (
           "₱••••••"
         ) : (
@@ -149,7 +149,7 @@ export default function WalletHero({ wallets, compact = false }: Props) {
   );
 
   const actions = (
-    <div className={cn("grid gap-2.5", compact ? "grid-cols-3" : "grid-cols-4")}>
+    <div className={cn("grid gap-2 sm:gap-2.5", compact ? "grid-cols-3" : "grid-cols-4")}>
       <Link href="/send" className="flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-[20px] bg-blue text-[13px] font-semibold text-white transition hover:bg-blue-soft">
         <ArrowUpRight size={20} strokeWidth={2.2} />
         Send
@@ -171,8 +171,8 @@ export default function WalletHero({ wallets, compact = false }: Props) {
   }
 
   return (
-    <section className="flex flex-wrap items-center gap-8 rounded-[28px] border border-line bg-panel p-7">
-      <div className="w-full max-w-[380px] flex-[1_1_340px]">{deck}</div>
+    <section className="flex flex-wrap items-center gap-8 rounded-[28px] border border-line bg-panel p-5 sm:p-7">
+      <div className="w-full max-w-[380px] flex-[1_1_300px]">{deck}</div>
       <div className="flex flex-[1_1_260px] flex-col gap-6">
         {balance}
         {actions}
@@ -194,7 +194,7 @@ function ActionButton({ icon, label }: { icon: React.ReactNode; label: string })
   return (
     <button
       type="button"
-      className="flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-[20px] border border-line-2 bg-panel-2 text-[13px] font-medium transition hover:border-[#3A3A42]"
+      className="flex h-[72px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[20px] border border-line-2 bg-panel-2 whitespace-nowrap text-xs font-medium transition hover:border-[#3A3A42] sm:text-[13px]"
     >
       {icon}
       {label}

@@ -51,7 +51,7 @@ export default function DashboardPage() {
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
           <WalletHero wallets={wallets} />
 
-          <section className="rounded-[28px] border border-line bg-panel px-7 py-6">
+          <section className="rounded-[28px] border border-line bg-panel px-5 py-6 sm:px-7">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="num text-[19px] font-semibold">Recent activity</h2>
               <Link href="/activity" className="text-sm text-muted hover:text-fg">View all</Link>

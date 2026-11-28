@@ -94,7 +94,7 @@ export default function IntegrityPanel({ entries, totalEntries }: { entries: Aud
           <span className="text-xs text-muted">Append-only · SHA-256 chained</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[700px] whitespace-nowrap text-left text-sm">
             <thead className="text-xs text-muted">
               <tr>
                 <th className="pb-3 font-medium">#</th>
@@ -121,7 +121,7 @@ export default function IntegrityPanel({ entries, totalEntries }: { entries: Aud
                       {flagged ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#2A1416] px-2.5 py-1 text-xs font-medium text-danger"><Alert size={12} />Mismatch</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#1C2208] px-2.5 py-1 text-xs font-medium text-lime"><Check size={12} strokeWidth={2.5} />Valid</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#1C2208] px-2.5 py-1 text-xs font-medium text-lime"><Check size={12} strokeWidth={2.5} />OK</span>
                       )}
                     </td>
                   </tr>
