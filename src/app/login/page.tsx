@@ -90,6 +90,14 @@ export default function LoginPage() {
             >
               {loading ? "Signing in…" : "Sign in"}
             </button>
+
+            <button
+              type="button"
+              onClick={() => router.push("/dashboard")}
+              className="mx-auto h-9 rounded-full border border-line-2 px-4 text-[13px] font-medium text-muted transition hover:border-blue-soft hover:text-fg"
+            >
+              Sign in as guest
+            </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-muted">
