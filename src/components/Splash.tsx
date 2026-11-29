@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
  * intro already ran in this tab, so returning visitors never see a flash of it.
  */
 const KEY = "midas:intro-seen";
-const DURATION = 2300; // ms, total time on screen
+const DURATION = 2500; // ms, total time on screen
 
 export default function Splash() {
   const [phase, setPhase] = useState<"in" | "out" | "done">("in");
