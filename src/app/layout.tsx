@@ -21,7 +21,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* Hide the intro before first paint if it already played in this tab */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(sessionStorage.getItem("midas:intro-seen")==="1")document.documentElement.classList.add("intro-seen")}catch(e){}`,
+            __html: `try{if(sessionStorage.getItem("midas:intro-seen")==="1"&&!/[?&]intro\\b/.test(location.search))document.documentElement.classList.add("intro-seen")}catch(e){}`,
           }}
         />
       </head>

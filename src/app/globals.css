@@ -152,8 +152,30 @@ body {
 @keyframes splash-out {
   to { opacity: 0; transform: scale(1.08); filter: blur(6px); }
 }
+/* Reduce motion: same length, but only gentle fades (no zoom, blur, flicker or sparks) */
 @media (prefers-reduced-motion: reduce) {
-  .splash * {
-    animation: none !important;
+  .splash-m,
+  .splash-spark,
+  .splash-letter,
+  .splash-tag,
+  .splash-glow {
+    animation: splash-calm 0.6s ease-out both !important;
   }
+  .splash-spark { animation-delay: 0.3s !important; }
+  .splash-letter { animation-delay: 0.5s !important; }
+  .splash-tag { animation-delay: 0.8s !important; }
+  .splash-arc,
+  .splash-shine {
+    display: none;
+  }
+  .splash-out {
+    animation: splash-calm-out 0.5s ease-in both !important;
+  }
+}
+@keyframes splash-calm {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes splash-calm-out {
+  to { opacity: 0; }
 }
