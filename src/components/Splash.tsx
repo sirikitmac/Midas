@@ -18,16 +18,17 @@ export default function Splash() {
   const [phase, setPhase] = useState<"in" | "out" | "done">("in");
 
   useEffect(() => {
-    let seen = false;
+    // The inline script in layout.tsx adds `intro-seen` before React loads if the intro
+    // already played in this tab. Read that class (not sessionStorage) so React's
+    // dev-mode double run of effects can't hide the intro on the very first visit.
+    if (document.documentElement.classList.contains("intro-seen")) {
+      setPhase("done");
+      return;
+    }
     try {
-      seen = sessionStorage.getItem(KEY) === "1";
       sessionStorage.setItem(KEY, "1");
     } catch {
       /* storage blocked: just play it */
-    }
-    if (seen) {
-      setPhase("done");
-      return;
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const out = window.setTimeout(() => setPhase("out"), reduced ? 300 : DURATION - 500);
