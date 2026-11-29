@@ -1,0 +1,83 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+/**
+ * Launch screen, shown once per browser tab.
+ * Sequence: the M scales in from a blur, the lime sparkle pops in, a shine sweeps
+ * across, "Midas" types in letter by letter, the tagline fades up, then the whole
+ * screen fades out with a slight zoom. Click or tap anywhere to skip.
+ *
+ * The <script> in layout.tsx adds `intro-seen` to <html> before first paint when the
+ * intro already ran in this tab, so returning visitors never see a flash of it.
+ */
+const KEY = "midas:intro-seen";
+const DURATION = 2300; // ms, total time on screen
+
+export default function Splash() {
+  const [phase, setPhase] = useState<"in" | "out" | "done">("in");
+
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem(KEY) === "1";
+      sessionStorage.setItem(KEY, "1");
+    } catch {
+      /* storage blocked: just play it */
+    }
+    if (seen) {
+      setPhase("done");
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const out = window.setTimeout(() => setPhase("out"), reduced ? 300 : DURATION - 500);
+    const done = window.setTimeout(() => setPhase("done"), reduced ? 600 : DURATION);
+    return () => {
+      window.clearTimeout(out);
+      window.clearTimeout(done);
+    };
+  }, []);
+
+  if (phase === "done") return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      onClick={() => setPhase("done")}
+      className={`splash fixed inset-0 z-[9999] grid cursor-pointer place-items-center bg-ink ${phase === "out" ? "splash-out" : ""}`}
+    >
+      <div className="splash-glow pointer-events-none absolute inset-0" />
+      <div className="relative flex flex-col items-center">
+        <svg viewBox="0 0 478 380" className="h-[84px] w-[106px] overflow-visible">
+          <defs>
+            <clipPath id="splash-m-clip">
+              <path d="M0 0H118L237 265 355 0H478V380H392V117L275 380H204L85 117V380H0Z" />
+            </clipPath>
+            <linearGradient id="splash-shine-grad" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#fff" stopOpacity="0" />
+              <stop offset="0.5" stopColor="#fff" stopOpacity="0.9" />
+              <stop offset="1" stopColor="#fff" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path className="splash-m" fill="#F5F5F7" d="M0 0H118L237 265 355 0H478V380H392V117L275 380H204L85 117V380H0Z" />
+          <g clipPath="url(#splash-m-clip)">
+            <rect className="splash-shine" x="-160" y="-40" width="160" height="460" fill="url(#splash-shine-grad)" />
+          </g>
+          <path
+            className="splash-spark"
+            fill="#C6F432"
+            d="M278 0C268 34 262 62 293 93 260 104 232 138 215 168 220 130 214 104 187 85 222 72 250 40 278 0Z"
+          />
+        </svg>
+        <p className="num mt-6 flex text-[34px] font-bold tracking-[-0.03em]">
+          {"Midas".split("").map((ch, i) => (
+            <span key={i} className="splash-letter" style={{ animationDelay: `${700 + i * 55}ms` }}>
+              {ch}
+            </span>
+          ))}
+        </p>
+        <p className="splash-tag mt-1.5 text-sm font-medium text-muted">Your money, locked in.</p>
+      </div>
+    </div>
+  );
+}
