@@ -63,6 +63,14 @@ export default function Splash() {
           <g clipPath="url(#splash-m-clip)">
             <rect className="splash-shine" x="-160" y="-40" width="160" height="460" fill="url(#splash-shine-grad)" />
           </g>
+          <g className="splash-arcs" stroke="#C6F432" strokeWidth="10" strokeLinecap="round" fill="none">
+            <line className="splash-arc" x1="301" y1="11" x2="322" y2="-14" style={{ animationDelay: "1.15s" }} />
+            <line className="splash-arc" x1="332" y1="109" x2="364" y2="118" style={{ animationDelay: "1.22s" }} />
+            <line className="splash-arc" x1="151" y1="52" x2="121" y2="41" style={{ animationDelay: "1.3s" }} />
+            <line className="splash-arc" x1="192" y1="166" x2="176" y2="194" style={{ animationDelay: "1.18s" }} />
+            <line className="splash-arc" x1="301" y1="11" x2="322" y2="-14" style={{ animationDelay: "1.62s" }} />
+            <line className="splash-arc" x1="151" y1="52" x2="121" y2="41" style={{ animationDelay: "1.7s" }} />
+          </g>
           <path
             className="splash-spark"
             fill="#C6F432"
