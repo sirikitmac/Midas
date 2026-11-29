@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import Splash from "@/components/Splash";
 
 export const metadata: Metadata = {
   title: "Midas — Simulated e-wallet",
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
@@ -17,8 +18,17 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600;700&display=swap"
           rel="stylesheet"
         />
+        {/* Hide the intro before first paint if it already played in this tab */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(sessionStorage.getItem("midas:intro-seen")==="1")document.documentElement.classList.add("intro-seen")}catch(e){}`,
+          }}
+        />
       </head>
-      <body className="min-h-screen bg-ink text-fg antialiased">{children}</body>
+      <body className="min-h-screen bg-ink text-fg antialiased">
+        <Splash />
+        {children}
+      </body>
     </html>
   );
 }
