@@ -21,7 +21,9 @@ export default function Splash() {
     // The inline script in layout.tsx adds `intro-seen` before React loads if the intro
     // already played in this tab. Read that class (not sessionStorage) so React's
     // dev-mode double run of effects can't hide the intro on the very first visit.
-    if (document.documentElement.classList.contains("intro-seen")) {
+    // Add ?intro to any URL to force the intro to play again (handy for demos).
+    const forced = new URLSearchParams(window.location.search).has("intro");
+    if (!forced && document.documentElement.classList.contains("intro-seen")) {
       setPhase("done");
       return;
     }
@@ -30,9 +32,9 @@ export default function Splash() {
     } catch {
       /* storage blocked: just play it */
     }
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const out = window.setTimeout(() => setPhase("out"), reduced ? 300 : DURATION - 500);
-    const done = window.setTimeout(() => setPhase("done"), reduced ? 600 : DURATION);
+    // With "reduce motion" on, CSS swaps in a gentle fade-only version of the same length.
+    const out = window.setTimeout(() => setPhase("out"), DURATION - 500);
+    const done = window.setTimeout(() => setPhase("done"), DURATION);
     return () => {
       window.clearTimeout(out);
       window.clearTimeout(done);
