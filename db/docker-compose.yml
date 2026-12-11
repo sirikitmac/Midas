@@ -1,0 +1,38 @@
+# Midas database server.
+# Start:  docker compose up -d --build      (run inside the db/ folder)
+# Stop:   docker compose down               (data stays in the midas-pgdata volume)
+services:
+  db:
+    build: .
+    image: midas-postgres:16
+    container_name: midas-db
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_DB: midas
+      POSTGRES_USER: postgres
+      # Page checksums detect silent disk corruption. Can only be set when the
+      # database is first created (criterion 6 integrity checks rely on it).
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    ports:
+      # Published only on DB_BIND_IP (default: this PC only). Set DB_BIND_IP to the
+      # PC's Tailscale IP in .env to let groupmates connect. Never use 0.0.0.0.
+      - "${DB_BIND_IP:-127.0.0.1}:${DB_PORT:-5432}:5432"
+    volumes:
+      - midas-pgdata:/var/lib/postgresql/data
+      - ./config/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./config/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./certs:/certs-src:ro
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+      - ./backups:/backups
+      - ./seed:/seed:ro
+      - ./tests:/tests:ro
+      - ./scripts:/scripts:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d midas"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  midas-pgdata:
