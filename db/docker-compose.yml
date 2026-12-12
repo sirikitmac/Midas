@@ -29,7 +29,9 @@ services:
       - ./tests:/tests:ro
       - ./scripts:/scripts:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d midas"]
+      # Run as the postgres OS user: pg_hba.conf only lets that user in over the local
+      # socket (peer). Run as root, every check would log a failed superuser login.
+      test: ["CMD-SHELL", "gosu postgres pg_isready -d midas"]
       interval: 10s
       timeout: 5s
       retries: 5
