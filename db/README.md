@@ -59,20 +59,24 @@ The first start runs `migrations/001` to `004` automatically.
 
 **5. Load the synthetic data** (about 15–30 seconds)
 ```powershell
-docker exec -i midas-db psql -U postgres -d midas -f /seed/seed.sql
+docker exec -i -u postgres midas-db psql -d midas -f /seed/seed.sql
 ```
 The last lines show the row counts. Save that output as evidence.
 
+`-u postgres` matters: inside the container the superuser may only connect over the local
+socket as the `postgres` OS user (`peer` in `pg_hba.conf`). Without it `docker exec` runs as
+root and fails with `Peer authentication failed for user "postgres"`.
+
 **6. Run the tests** (save both outputs as evidence)
 ```powershell
-docker exec -i midas-db psql -U postgres -d midas -f /tests/constraints.sql
-docker exec -i midas-db psql -U postgres -d midas -f /tests/access.sql
+docker exec -i -u postgres midas-db psql -d midas -f /tests/constraints.sql
+docker exec -i -u postgres midas-db psql -d midas -f /tests/access.sql
 ```
 Every line should start with `PASS`.
 
 **7. Health check**
 ```powershell
-docker exec -i midas-db psql -U postgres -d midas -f /scripts/healthcheck.sql
+docker exec -i -u postgres midas-db psql -d midas -f /scripts/healthcheck.sql
 ```
 
 ## Connect with pgAdmin
