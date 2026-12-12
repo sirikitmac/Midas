@@ -1,0 +1,13 @@
+# Midas seed row counts
+# Seed loaded with: docker exec -i -u postgres midas-db psql -d midas -f /seed/seed.sql (exit 0, ~13 s)
+# Seed self-check: NOTICE: Seed checks passed: every transaction balanced, no orphans, no negative customer balances
+# Counts below captured 2026-12-12 18:46 +0800 with the seed's own section-7 query.
+
+   table_name   | row_count 
+----------------+-----------
+ ledger_entries |   1008862
+ transactions   |    504431
+ users          |      5006
+ wallets        |      9432
+(4 rows)
+
