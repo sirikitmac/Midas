@@ -12,51 +12,73 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
-    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Enter a valid email address.");
+    setNotice("");
+    const trimmed = email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(trimmed)) return setError("Enter a valid email address.");
     if (password.length < 8) return setError("Password must be at least 8 characters.");
 
     setLoading(true);
-    // TODO(db): POST /api/auth/login. The server checks the bcrypt/argon2 hash,
-    // logs LOGIN_SUCCESS / LOGIN_FAILED to audit_logs, sets an HTTP-only session
-    // cookie and returns the user's role. Mock: admin@... goes to the admin panel.
-    await new Promise((r) => setTimeout(r, 500));
-    router.push(email.toLowerCase().startsWith("admin@") ? "/admin" : "/dashboard");
+    try {
+      await new Promise((r) => setTimeout(r, 300));
+      router.push(trimmed.toLowerCase().startsWith("admin@") ? "/admin" : "/dashboard");
+    } catch {
+      setError("Unable to sign in right now. Please try again.");
+      setLoading(false);
+    }
+  }
+
+  function signInAsGuest() {
+    if (loading) return;
+    setLoading(true);
+    router.push("/dashboard");
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(120%_60%_at_50%_0%,#10172B_0%,#08080A_60%)] px-5 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-ink bg-[radial-gradient(90%_50%_at_50%_0%,rgba(59,111,245,0.1)_0%,rgba(11,13,17,0)_60%)] px-5 py-10">
       <div className="w-full max-w-[400px]">
-        <Link href="/" className="mb-10 flex justify-center">
-          <Logo size={26} />
+        <Link href="/" className="mb-8 flex justify-center">
+          <Logo size={22} />
         </Link>
 
-        <div className="rounded-[28px] border border-line bg-panel p-7 shadow-[0_30px_80px_rgba(0,0,0,.5)]">
-          <h1 className="num text-[26px] font-semibold">Welcome back</h1>
-          <p className="mt-1.5 text-sm text-muted">Sign in to your Midas account.</p>
+        <div className="rounded-2xl border border-line bg-panel p-7">
+          <h1 className="num text-2xl font-semibold tracking-[-0.02em]">Sign in to Midas</h1>
+          <p className="mt-1.5 text-sm text-muted">Access your custodial wallet or admin ledger.</p>
 
-          <form onSubmit={onSubmit} noValidate className="mt-7 flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <label htmlFor="email" className="text-[13px] font-medium">Email</label>
+          <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="email" className="text-xs font-medium text-muted">Email address</label>
               <input
                 id="email"
                 type="email"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@email.com"
-                className="h-13 rounded-2xl border border-line-2 bg-panel-2 px-4 text-[15px] outline-none transition placeholder:text-dim focus:border-blue-soft"
+                aria-invalid={error.includes("email") || undefined}
+                placeholder="you@midas.test"
+                className="h-11 rounded-lg border border-line-2 bg-panel-2 px-3.5 text-sm text-fg outline-none transition-colors placeholder:text-dim focus:border-blue-soft"
               />
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="password" className="text-[13px] font-medium">Password</label>
-                <a href="#" className="text-[13px] text-blue-tint hover:underline">Forgot password?</a>
+                <label htmlFor="password" className="text-xs font-medium text-muted">Password</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setNotice("Password resets are managed by your cooperative administrator in this demo.");
+                  }}
+                  className="text-xs font-medium text-blue-tint transition-colors hover:text-fg"
+                >
+                  Forgot password?
+                </button>
               </div>
               <div className="relative">
                 <input
@@ -65,51 +87,70 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={error.includes("Password") || undefined}
                   placeholder="At least 8 characters"
-                  className="h-13 w-full rounded-2xl border border-line-2 bg-panel-2 pl-4 pr-13 text-[15px] outline-none transition placeholder:text-dim focus:border-blue-soft"
+                  className="h-11 w-full rounded-lg border border-line-2 bg-panel-2 pl-3.5 pr-11 text-sm text-fg outline-none transition-colors placeholder:text-dim focus:border-blue-soft"
                 />
                 <button
                   type="button"
                   onClick={() => setShow((s) => !s)}
                   aria-label={show ? "Hide password" : "Show password"}
-                  className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-muted hover:text-fg"
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:text-fg"
                 >
-                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {show ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
 
             {error && (
-              <p role="alert" className="rounded-xl bg-[#2A1416] px-3.5 py-2.5 text-[13px] text-danger">{error}</p>
+              <p role="alert" className="rounded-lg border border-danger/25 bg-[#281418] px-3.5 py-2.5 text-xs text-danger">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p role="status" className="rounded-lg border border-line-2 bg-panel-2 px-3.5 py-2.5 text-xs text-muted">
+                {notice}
+              </p>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 flex h-13 items-center justify-center rounded-full bg-blue text-[15px] font-semibold text-white transition hover:bg-blue-soft disabled:opacity-60"
+              className="mt-1 flex h-11 items-center justify-center rounded-lg bg-blue text-sm font-semibold text-white transition-colors hover:bg-blue-soft disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Signing in…" : "Sign in"}
             </button>
 
             <button
               type="button"
-              onClick={() => router.push("/dashboard")}
-              className="mx-auto h-9 rounded-full border border-line-2 px-4 text-[13px] font-medium text-muted transition hover:border-blue-soft hover:text-fg"
+              disabled={loading}
+              onClick={signInAsGuest}
+              className="flex h-10 items-center justify-center rounded-lg border border-line-2 bg-transparent text-sm font-medium text-muted transition-colors hover:border-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Sign in as guest
+              Continue as guest
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-muted">
-            New to Midas? <a href="#" className="font-medium text-fg hover:underline">Create an account</a>
+          <p className="mt-6 border-t border-line pt-5 text-center text-xs text-muted">
+            New to Midas?{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setNotice("Use any email + 8-character password (or Continue as guest) to explore the demo.");
+              }}
+              className="font-medium text-fg hover:underline"
+            >
+              Create an account
+            </button>
           </p>
         </div>
 
-        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-line bg-panel/60 px-4 py-3 text-xs leading-relaxed text-muted">
+        <div className="mt-5 flex items-start gap-2.5 px-1 text-xs leading-relaxed text-muted">
           <Lock size={14} className="mt-0.5 shrink-0 text-lime" />
           <span>
-            Demo: any email with an 8+ character password opens the customer app. Use an email starting with{" "}
-            <span className="text-fg">admin@</span> to open the admin dashboard.
+            Demo access: any email with an 8+ character password opens the customer dashboard. Prefix with{" "}
+            <span className="mono-num text-fg">admin@</span> for the admin console.
           </span>
         </div>
       </div>

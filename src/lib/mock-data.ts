@@ -17,21 +17,30 @@
 
 export type Role = "customer" | "cashier" | "admin";
 
+export type CardKind = "physical" | "virtual" | "pocket";
+
 export type Wallet = {
   id: string;
   name: string;
   type: "Spending" | "Savings" | "Budget";
+  cardKind: CardKind;
   last4: string;
   balance: number; // centavos
   openedAt: string; // ISO date
   theme: "blue" | "graphite" | "lime";
+  frozen?: boolean;
+  dailyLimit: number; // centavos
+  pin: string;
+  cvv?: string;
 };
 
-export type TxKind = "sent" | "received" | "cash_in" | "cash_out" | "transfer";
+export type TxKind = "sent" | "received" | "cash_in" | "cash_out" | "transfer" | "bill";
+export type TxCategory = "food" | "transport" | "shopping" | "bills" | "transfer" | "income";
 
 export type Transaction = {
   id: string;
   kind: TxKind;
+  category?: TxCategory;
   counterparty: string;
   initials: string;
   walletName: string;
@@ -40,7 +49,39 @@ export type Transaction = {
   status: "posted" | "pending" | "reversed";
 };
 
-export type Contact = { id: string; name: string; handle: string; initials: string; tone: "blue" | "violet" | "green" };
+export type Contact = {
+  id: string;
+  name: string;
+  handle: string;
+  initials: string;
+  tone: "blue" | "violet" | "green" | "amber" | "rose";
+};
+
+export type SavingsGoal = {
+  id: string;
+  name: string;
+  icon: "shield" | "plane" | "laptop";
+  saved: number; // centavos
+  target: number; // centavos
+  accent: "emerald" | "blue" | "violet";
+};
+
+export type Biller = {
+  id: string;
+  name: string;
+  category: "bills";
+  accountMask: string;
+  suggestedAmount: number; // centavos
+};
+
+export type QrMerchant = {
+  id: string;
+  name: string;
+  category: "food" | "shopping" | "transport" | "bills";
+  location: string;
+  amount: number; // centavos
+  code: string;
+};
 
 export type AppUser = {
   id: string;
@@ -85,27 +126,96 @@ export type BackupRecord = {
 /* Customer side                                                       */
 /* ------------------------------------------------------------------ */
 
-export const currentUser = { id: "u_1001", name: "Andrea Santos", firstName: "Andrea", role: "customer" as Role };
+export const currentUser = {
+  id: "u_1001",
+  name: "Andrea Santos",
+  firstName: "Andrea",
+  handle: "@andreasantos",
+  role: "customer" as Role,
+};
 
 export const wallets: Wallet[] = [
-  { id: "w_main", name: "Main Wallet", type: "Spending", last4: "4821", balance: 3248075, openedAt: "2026-03-02", theme: "blue" },
-  { id: "w_save", name: "Savings", type: "Savings", last4: "1177", balance: 1264000, openedAt: "2026-04-11", theme: "graphite" },
-  { id: "w_allow", name: "Allowance", type: "Budget", last4: "9034", balance: 313000, openedAt: "2026-08-20", theme: "lime" },
+  {
+    id: "w_main",
+    name: "Main Wallet",
+    type: "Spending",
+    cardKind: "physical",
+    last4: "4821",
+    balance: 3248075,
+    openedAt: "2026-03-02",
+    theme: "blue",
+    frozen: false,
+    dailyLimit: 5000000,
+    pin: "4829",
+  },
+  {
+    id: "w_save",
+    name: "Disposable Virtual",
+    type: "Savings",
+    cardKind: "virtual",
+    last4: "7742",
+    balance: 1264000,
+    openedAt: "2026-04-11",
+    theme: "graphite",
+    frozen: false,
+    dailyLimit: 1500000,
+    pin: "9104",
+    cvv: "618",
+  },
+  {
+    id: "w_allow",
+    name: "Savings Pocket",
+    type: "Budget",
+    cardKind: "pocket",
+    last4: "9034",
+    balance: 313000,
+    openedAt: "2026-08-20",
+    theme: "lime",
+    frozen: false,
+    dailyLimit: 2000000,
+    pin: "3317",
+  },
 ];
 
 export const transactions: Transaction[] = [
-  { id: "t_9001", kind: "sent", counterparty: "Juan Dela Cruz", initials: "JD", walletName: "Main", amount: -120000, createdAt: "2026-11-29T19:42:00+08:00", status: "posted" },
-  { id: "t_9000", kind: "cash_in", counterparty: "Cash in at Cashier 03", initials: "C", walletName: "Main", amount: 500000, createdAt: "2026-11-29T14:10:00+08:00", status: "posted" },
-  { id: "t_8994", kind: "received", counterparty: "Mia Reyes", initials: "MR", walletName: "Main", amount: 85000, createdAt: "2026-11-28T18:05:00+08:00", status: "posted" },
-  { id: "t_8990", kind: "transfer", counterparty: "Main → Savings", initials: "S", walletName: "Savings", amount: 300000, createdAt: "2026-11-27T09:30:00+08:00", status: "posted" },
-  { id: "t_8981", kind: "sent", counterparty: "Kyle Lim", initials: "KL", walletName: "Allowance", amount: -42000, createdAt: "2026-11-26T12:15:00+08:00", status: "posted" },
-  { id: "t_8975", kind: "cash_out", counterparty: "Cash out at Cashier 01", initials: "C", walletName: "Main", amount: -200000, createdAt: "2026-11-25T16:40:00+08:00", status: "reversed" },
+  { id: "t_9001", kind: "sent", category: "food", counterparty: "Yardstick Coffee BGC", initials: "YC", walletName: "Main", amount: -34500, createdAt: "2026-11-29T19:42:00+08:00", status: "posted" },
+  { id: "t_9000", kind: "cash_in", category: "income", counterparty: "Cash in at Cashier 03", initials: "C3", walletName: "Main", amount: 500000, createdAt: "2026-11-29T14:10:00+08:00", status: "posted" },
+  { id: "t_8996", kind: "sent", category: "transport", counterparty: "GrabCar · Makati CBD", initials: "GC", walletName: "Main", amount: -28500, createdAt: "2026-11-29T09:15:00+08:00", status: "posted" },
+  { id: "t_8994", kind: "received", category: "income", counterparty: "Mia Reyes", initials: "MR", walletName: "Main", amount: 85000, createdAt: "2026-11-28T18:05:00+08:00", status: "posted" },
+  { id: "t_8992", kind: "bill", category: "bills", counterparty: "Meralco Electric", initials: "ME", walletName: "Main", amount: -248000, createdAt: "2026-11-28T11:20:00+08:00", status: "posted" },
+  { id: "t_8990", kind: "transfer", category: "transfer", counterparty: "Main → Savings Pocket", initials: "SP", walletName: "Savings Pocket", amount: 300000, createdAt: "2026-11-27T09:30:00+08:00", status: "posted" },
+  { id: "t_8985", kind: "sent", category: "shopping", counterparty: "Uniqlo High Street", initials: "UQ", walletName: "Main", amount: -169000, createdAt: "2026-11-26T17:45:00+08:00", status: "posted" },
+  { id: "t_8981", kind: "sent", category: "transfer", counterparty: "Juan Dela Cruz", initials: "JD", walletName: "Main", amount: -120000, createdAt: "2026-11-26T12:15:00+08:00", status: "posted" },
+  { id: "t_8979", kind: "sent", category: "food", counterparty: "Wildflour Cafe", initials: "WF", walletName: "Main", amount: -112000, createdAt: "2026-11-25T20:10:00+08:00", status: "posted" },
+  { id: "t_8975", kind: "cash_out", category: "transfer", counterparty: "Cash out at Cashier 01", initials: "C1", walletName: "Main", amount: -200000, createdAt: "2026-11-25T16:40:00+08:00", status: "reversed" },
 ];
 
 export const contacts: Contact[] = [
   { id: "u_2001", name: "Juan Dela Cruz", handle: "@juandc", initials: "JD", tone: "blue" },
   { id: "u_2002", name: "Mia Reyes", handle: "@miareyes", initials: "MR", tone: "violet" },
   { id: "u_2003", name: "Kyle Lim", handle: "@kylelim", initials: "KL", tone: "green" },
+  { id: "u_2005", name: "Sofia Gomez", handle: "@sofiag", initials: "SG", tone: "amber" },
+  { id: "u_2006", name: "Marco Tan", handle: "@marcotan", initials: "MT", tone: "rose" },
+];
+
+export const savingsGoals: SavingsGoal[] = [
+  { id: "g_emergency", name: "Emergency Fund", icon: "shield", saved: 3800000, target: 5000000, accent: "emerald" },
+  { id: "g_japan", name: "Tokyo Autumn Trip", icon: "plane", saved: 2450000, target: 4000000, accent: "blue" },
+  { id: "g_laptop", name: "Workstation Upgrade", icon: "laptop", saved: 1950000, target: 3000000, accent: "violet" },
+];
+
+export const billers: Biller[] = [
+  { id: "biller_meralco", name: "Meralco Electric", category: "bills", accountMask: "CAN •••• 8821", suggestedAmount: 248000 },
+  { id: "biller_maynilad", name: "Maynilad Water", category: "bills", accountMask: "ACCT •••• 1044", suggestedAmount: 64000 },
+  { id: "biller_globe", name: "Globe GFiber", category: "bills", accountMask: "LINE •••• 5590", suggestedAmount: 169900 },
+  { id: "biller_converge", name: "Converge ICT", category: "bills", accountMask: "SUB •••• 3172", suggestedAmount: 150000 },
+];
+
+export const qrMerchants: QrMerchant[] = [
+  { id: "qr_yardstick", name: "Yardstick Coffee BGC", category: "food", location: "High Street South", amount: 24500, code: "QRPH-YSC-8821" },
+  { id: "qr_mercury", name: "Mercury Drug Store", category: "shopping", location: "Ayala Ave Branch", amount: 68000, code: "QRPH-MDS-3019" },
+  { id: "qr_grab", name: "GrabCar Express Pay", category: "transport", location: "Metro Manila", amount: 31500, code: "QRPH-GRB-4412" },
+  { id: "qr_bistro", name: "The Bistro Group", category: "food", location: "Greenbelt 3", amount: 145000, code: "QRPH-BST-9010" },
 ];
 
 /** Outflow per day this week (centavos), Mon..Sun */
