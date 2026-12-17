@@ -4,10 +4,13 @@
  */
 import { num, withUser } from "./db";
 import type { Session } from "./session";
-import type { Contact, Transaction, TxKind, Wallet } from "./types";
+import type { AppUser, AuditLogEntry, Contact, Transaction, TxCategory, TxKind, Wallet } from "./mock-data";
 
 const THEMES: Wallet["theme"][] = ["blue", "graphite", "lime"];
 const TYPE_LABEL: Record<string, Wallet["type"]> = { spending: "Spending", savings: "Savings", budget: "Budget" };
+const CARD_KIND: Record<string, Wallet["cardKind"]> = { spending: "physical", budget: "virtual", savings: "pocket" };
+const CATEGORIES: TxCategory[] = ["food", "transport", "shopping", "bills", "transfer", "income"];
+const MERCHANT_DOMAIN = "@merchants.midas.test";
 
 function initials(name: string) {
   const parts = name.replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/);
@@ -19,18 +22,26 @@ type ActivityRow = {
   wallet_id: string; wallet_name: string; amount: string; counterparty: string | null;
 };
 
+/** One ledger entry of the customer, in the shape the screens use. */
 function toTransaction(r: ActivityRow): Transaction {
   const amount = num(r.amount);
   const own = (r.counterparty ?? "").includes("↔");
+  // Payments from the app carry their category in the note (e.g. "food", "bills").
+  const noteCategory = CATEGORIES.find((c) => c === r.note);
   let kind: TxKind;
   if (r.kind === "cash_in" || r.kind === "cash_out") kind = r.kind;
   else if (own || r.kind === "reversal") kind = "transfer";
+  else if (noteCategory === "bills" && amount < 0) kind = "bill";
   else kind = amount < 0 ? "sent" : "received";
+  const category: TxCategory =
+    noteCategory ?? (r.kind === "cash_in" || amount > 0 ? "income" : "transfer");
   const counterparty = r.counterparty ?? "Midas";
+  const note = r.note && !noteCategory && !own && r.kind === "transfer" ? ` · ${r.note}` : "";
   return {
     id: r.transaction_id,
     kind,
-    counterparty: r.note && !own && r.kind === "transfer" ? `${counterparty} · ${r.note}` : counterparty,
+    category,
+    counterparty: counterparty + note,
     initials: r.kind === "cash_in" || r.kind === "cash_out" ? "₱" : r.kind === "reversal" ? "↺" : initials(counterparty),
     walletName: r.wallet_name.replace(/ Wallet$/, ""),
     amount,
@@ -39,21 +50,46 @@ function toTransaction(r: ActivityRow): Transaction {
   };
 }
 
-/* ------------------------------------------------------------------ */
-/* Customer                                                            */
-/* ------------------------------------------------------------------ */
+function toWallet(r: Record<string, unknown>, i: number): Wallet {
+  const walletNo = String(r.wallet_no);
+  const type = String(r.wallet_type);
+  return {
+    id: String(r.wallet_id),
+    name: String(r.name),
+    type: TYPE_LABEL[type] ?? "Spending",
+    cardKind: CARD_KIND[type] ?? "physical",
+    last4: walletNo.slice(-4),
+    balance: num(r.balance),
+    openedAt: new Date(r.created_at as Date).toISOString(),
+    theme: THEMES[i % THEMES.length],
+    frozen: r.status === "frozen",
+    // Card settings are not in the database yet: sensible defaults the screens can show.
+    dailyLimit: 5_000_000,
+    pin: "••••",
+  };
+}
 
-export async function customerHome(s: Session) {
+const TONES: Contact["tone"][] = ["blue", "violet", "green", "amber", "rose"];
+function toContact(r: Record<string, unknown>, i: number): Contact {
+  const name = String(r.full_name);
+  return { id: String(r.wallet_id), name, handle: `Wallet ••${String(r.wallet_id).slice(-4)}`, initials: initials(name), tone: TONES[i % TONES.length] };
+}
+
+export type Me = { id: string; name: string; firstName: string; email: string; handle: string; role: string; walletNo: string };
+
+/** Everything the customer screens show, in one transaction as the customer role. */
+export async function customerSnapshot(s: Session) {
   return withUser("customer", s.userId, async (db) => {
+    const me = await db.query("SELECT id, full_name, email, role FROM users WHERE id = $1", [s.userId]);
     const wallets = await db.query(
       `SELECT b.wallet_id, b.name, b.wallet_no, b.wallet_type, b.status, b.balance, w.created_at
          FROM wallet_balances b JOIN wallets w ON w.id = b.wallet_id
-        WHERE b.wallet_type <> 'system'
+        WHERE b.wallet_type <> 'system' AND b.status <> 'closed'
         ORDER BY b.wallet_id`,
     );
-    const activity = await db.query<ActivityRow>("SELECT * FROM my_activity($1)", [6]);
-    const recipients = await db.query("SELECT wallet_id, full_name FROM my_recent_recipients($1)", [3]);
-    // Money out per day, last 7 days. The wallet filter lets the ledger index do the work.
+    const activity = await db.query<ActivityRow>("SELECT * FROM my_activity($1)", [50]);
+    const recipients = await db.query("SELECT wallet_id, full_name FROM my_recent_recipients($1)", [8]);
+    // Money out per day, last 7 days, not counting moves between the customer's own wallets.
     const week = await db.query(
       `SELECT d::date AS day, COALESCE(sum(-le.amount), 0)::bigint AS out
          FROM generate_series(current_date - 6, current_date, interval '1 day') d
@@ -64,70 +100,38 @@ export async function customerHome(s: Session) {
                            WHERE o.transaction_id = le.transaction_id AND o.amount > 0 AND ow.user_id = app_user_id())
         GROUP BY d ORDER BY d`,
     );
+    const u = me.rows[0];
+    const email = String(u.email);
+    const walletRows = wallets.rows.map(toWallet);
     return {
-      wallets: wallets.rows.map(toWallet),
-      activity: activity.rows.map(toTransaction),
+      me: {
+        id: String(u.id),
+        name: String(u.full_name),
+        firstName: String(u.full_name).split(" ")[0],
+        email,
+        handle: `@${email.split("@")[0]}`,
+        role: String(u.role),
+        walletNo: String(wallets.rows[0]?.wallet_no ?? ""),
+      } satisfies Me,
+      wallets: walletRows,
+      transactions: activity.rows.map(toTransaction),
       contacts: recipients.rows.map(toContact),
-      week: week.rows.map((r) => ({
+      weeklySpending: week.rows.map((r) => ({
         day: new Date(r.day).toLocaleDateString("en-PH", { weekday: "narrow", timeZone: "UTC" }),
         amount: num(r.out),
       })),
     };
   });
 }
+export type CustomerSnapshot = Awaited<ReturnType<typeof customerSnapshot>>;
 
-export async function customerActivity(s: Session, limit = 50) {
-  return withUser("customer", s.userId, async (db) => {
-    const r = await db.query<ActivityRow>("SELECT * FROM my_activity($1)", [limit]);
-    return r.rows.map(toTransaction);
-  });
-}
-
-export async function sendScreen(s: Session) {
-  return withUser("customer", s.userId, async (db) => {
-    const wallets = await db.query(
-      `SELECT b.wallet_id, b.name, b.wallet_no, b.wallet_type, b.status, b.balance, w.created_at
-         FROM wallet_balances b JOIN wallets w ON w.id = b.wallet_id
-        WHERE b.wallet_type <> 'system' AND b.status = 'active'
-        ORDER BY b.wallet_id`,
-    );
-    const recipients = await db.query("SELECT wallet_id, full_name FROM my_recent_recipients($1)", [6]);
-    return { wallets: wallets.rows.map(toWallet), contacts: recipients.rows.map(toContact) };
-  });
-}
-
-function toWallet(r: Record<string, unknown>, i: number): Wallet {
-  const walletNo = String(r.wallet_no);
-  return {
-    id: String(r.wallet_id),
-    name: String(r.name),
-    walletNo,
-    type: TYPE_LABEL[String(r.wallet_type)] ?? "Spending",
-    last4: walletNo.slice(-4),
-    balance: num(r.balance),
-    openedAt: new Date(r.created_at as Date).toISOString(),
-    theme: THEMES[i % THEMES.length],
-  };
-}
-
-const TONES: Contact["tone"][] = ["blue", "violet", "green"];
-function toContact(r: Record<string, unknown>, i: number): Contact {
-  const name = String(r.full_name);
-  return { id: String(r.wallet_id), name, handle: `Wallet ••${String(r.wallet_id).slice(-4)}`, initials: initials(name), tone: TONES[i % TONES.length] };
-}
+export { MERCHANT_DOMAIN };
 
 /* ------------------------------------------------------------------ */
 /* Admin                                                               */
 /* ------------------------------------------------------------------ */
 
-export type AuditRow = {
-  id: number; at: string; actor: string; action: string; target: string; detail: string;
-  ip: string; hash: string; prevHash: string;
-};
-export type AdminUser = {
-  id: number; name: string; email: string; role: string; status: string; failedLogins: number; createdAt: string;
-};
-
+export type AuditRow = AuditLogEntry & { detail: string };
 export async function adminOverview(s: Session) {
   return withUser("admin", s.userId, async (db) => {
     const kpi = await db.query(
@@ -145,7 +149,7 @@ export async function adminOverview(s: Session) {
       `SELECT a.id, a.occurred_at, a.action, a.table_name, a.row_id, a.db_user, host(a.client_addr) AS ip,
               a.new_data, a.old_data, a.row_hash, a.prev_hash, u.email
          FROM audit_log a LEFT JOIN users u ON u.id = a.app_user_id
-        ORDER BY a.id DESC LIMIT 12`,
+        ORDER BY a.id DESC LIMIT 60`,
     );
     const verification = await db.query(
       `SELECT checked_at, ok, rows_checked, broken_at_id, problem FROM audit_verifications ORDER BY id DESC LIMIT 1`,
@@ -155,10 +159,10 @@ export async function adminOverview(s: Session) {
          FROM integrity_checks ORDER BY id DESC LIMIT 1`,
     );
     const users = await db.query(
-      `SELECT id, full_name, email, role, status, failed_logins, created_at FROM users
-        WHERE role <> 'system'
-        ORDER BY (status <> 'active') DESC, (role <> 'customer') DESC, failed_logins DESC, id
-        LIMIT 10`,
+      `SELECT id, full_name, email, role, status, failed_logins, created_at, last_login_at FROM users
+        WHERE role <> 'system' AND email NOT LIKE '%@merchants.midas.test'
+        ORDER BY (status <> 'active') DESC, (role <> 'customer') DESC, last_login_at DESC NULLS LAST, id
+        LIMIT 25`,
     );
     const alerts = await db.query(
       `SELECT * FROM (
@@ -199,12 +203,7 @@ export async function adminOverview(s: Session) {
       integrity: integrity.rows[0]
         ? { at: new Date(integrity.rows[0].checked_at).toISOString(), ok: integrity.rows[0].ok as boolean }
         : null,
-      users: users.rows.map(
-        (u): AdminUser => ({
-          id: num(u.id), name: u.full_name, email: u.email, role: u.role, status: u.status,
-          failedLogins: num(u.failed_logins), createdAt: new Date(u.created_at).toISOString(),
-        }),
-      ),
+      users: users.rows.map(toAppUser),
       alerts: alerts.rows.map((a, i) => ({
         id: String(i), severity: a.severity as "high" | "medium" | "low", title: a.title as string,
         detail: a.detail as string, at: a.at ? new Date(a.at).toISOString() : null,
@@ -244,11 +243,38 @@ function toAuditRow(r: Record<string, unknown>): AuditRow {
     at: new Date(r.occurred_at as Date).toISOString(),
     actor: (r.email as string) ?? String(r.db_user),
     action: `${action} ${table}`,
-    target: `${table}#${r.row_id}`,
-    detail: describe(table, action, r.new_data as Record<string, unknown> | null, r.old_data as Record<string, unknown> | null),
+    target: describe(table, action, r.new_data as Record<string, unknown> | null, r.old_data as Record<string, unknown> | null),
+    detail: `${table}#${r.row_id}`,
     ip: (r.ip as string) ?? "local",
     hash: `${String(r.row_hash).slice(0, 4)}…${String(r.row_hash).slice(-4)}`,
     prevHash: `${String(r.prev_hash).slice(0, 4)}…${String(r.prev_hash).slice(-4)}`,
+    valid: true, // set per row from the last chain verification on the admin page
+  };
+}
+
+/** Users for the admin's "Users & roles" table (merchant accounts left out). */
+export async function adminUsers(s: Session) {
+  return withUser("admin", s.userId, async (db) => {
+    const r = await db.query(
+      `SELECT id, full_name, email, role, status, failed_logins, created_at, last_login_at FROM users
+        WHERE role <> 'system' AND email NOT LIKE '%@merchants.midas.test'
+        ORDER BY (status <> 'active') DESC, (role <> 'customer') DESC, last_login_at DESC NULLS LAST, id
+        LIMIT 25`,
+    );
+    return r.rows.map(toAppUser);
+  });
+}
+
+export function toAppUser(u: Record<string, unknown>): AppUser {
+  return {
+    id: String(u.id),
+    name: String(u.full_name),
+    email: String(u.email),
+    role: u.role as AppUser["role"],
+    status: u.status as AppUser["status"],
+    // Empty = never signed in (shown as "Never").
+    lastLogin: u.last_login_at ? new Date(u.last_login_at as Date).toISOString() : "",
+    failedLogins24h: num(u.failed_logins),
   };
 }
 

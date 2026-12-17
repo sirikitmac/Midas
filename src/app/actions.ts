@@ -10,7 +10,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { num, userMessage, withUser } from "@/lib/db";
 import { createSession, destroySession, homeFor, requireRole } from "@/lib/session";
-import type { Role } from "@/lib/types";
+import { MERCHANT_DOMAIN, customerSnapshot, toAppUser, type CustomerSnapshot } from "@/lib/queries";
+import type { AppUser, Role } from "@/lib/mock-data";
+import crypto from "node:crypto";
 
 // A real bcrypt hash of a random string: when an email doesn't exist we still spend the
 // same time comparing, so response time doesn't reveal which emails have accounts.
@@ -63,32 +65,56 @@ export async function logout() {
 /* Customer ----------------------------------------------------------------------- */
 
 export type SendResult = { ok: true; transactionId: number } | { ok: false; error: string };
+export type PayResult = { ok: true; transactionId: number; snapshot: CustomerSnapshot } | { ok: false; error: string };
 
 /**
+ * Sends money from one of the customer's wallets.
+ *   to = a wallet id (a person from "recent recipients"), or
+ *        a merchant/biller id from the app's lists (qr_kapeng, biller_power, …), which is
+ *        found by email among the synthetic merchant accounts (db/migrations/013).
  * idempotencyKey is made once per payment in the browser and sent again on a retry or
- * double-click, so the database posts the payment only once.
+ * double-click, so the database posts the payment only once. note carries the category
+ * ("food", "bills", …) so the history can show it.
+ * Returns fresh balances and history, read from the database after the payment.
  */
-export async function sendMoney(input: {
-  fromWalletId: string; toWalletId: string; amountCentavos: number; idempotencyKey: string; note?: string;
-}): Promise<SendResult> {
+export async function pay(input: {
+  fromWalletId: string; to: string; amountCentavos: number; idempotencyKey: string; note?: string;
+}): Promise<PayResult> {
   const s = await requireRole("customer");
   const amount = Math.round(input.amountCentavos);
   if (!Number.isSafeInteger(amount) || amount <= 0) return { ok: false, error: "Enter an amount greater than zero." };
   if (!/^[\w-]{8,100}$/.test(input.idempotencyKey)) return { ok: false, error: "Invalid request. Reload the page." };
-  if (!/^\d+$/.test(input.fromWalletId) || !/^\d+$/.test(input.toWalletId)) return { ok: false, error: "Choose who to send to." };
+  if (!/^\d+$/.test(input.fromWalletId)) return { ok: false, error: "Choose a wallet to pay from." };
+  const isWallet = /^\d+$/.test(input.to);
+  const isMerchant = /^(qr|biller)_[a-z0-9]+$/.test(input.to);
+  if (!isWallet && !isMerchant) return { ok: false, error: "Choose who to pay." };
   try {
     const tx = await withUser("customer", s.userId, async (db) => {
+      let toWallet = input.to;
+      if (isMerchant) {
+        const r = await db.query("SELECT wallet_id FROM lookup_recipient($1) LIMIT 1", [input.to + MERCHANT_DOMAIN]);
+        if (!r.rows[0]) throw new Error("Merchant not found");
+        toWallet = String(r.rows[0].wallet_id);
+      }
       const r = await db.query("SELECT transfer($1, $2, $3, $4, $5) AS id", [
-        input.fromWalletId, input.toWalletId, amount, input.idempotencyKey, input.note?.slice(0, 140) || null,
+        input.fromWalletId, toWallet, amount, input.idempotencyKey, input.note?.slice(0, 140) || null,
       ]);
       return num(r.rows[0].id);
     });
     revalidatePath("/dashboard");
-    revalidatePath("/activity");
-    return { ok: true, transactionId: tx };
+    return { ok: true, transactionId: tx, snapshot: await customerSnapshot(s) };
   } catch (err) {
+    if (err instanceof Error && err.message === "Merchant not found") {
+      return { ok: false, error: "That merchant isn't set up in the database. Run the latest migrations." };
+    }
     return { ok: false, error: userMessage(err) };
   }
+}
+
+/** Fresh balances and history for the logged-in customer. */
+export async function refreshCustomer(): Promise<CustomerSnapshot> {
+  const s = await requireRole("customer");
+  return customerSnapshot(s);
 }
 
 export async function findRecipient(email: string): Promise<{ walletId: string; name: string } | { error: string }> {
@@ -121,9 +147,9 @@ export async function runIntegrityCheck() {
   };
 }
 
-export async function setUserStatus(userId: number, status: "active" | "locked") {
+export async function setUserStatus(userId: number, status: "active" | "locked" | "disabled") {
   const s = await requireRole("admin");
-  if (userId === s.userId) return { error: "You can't lock your own account." };
+  if (userId === s.userId) return { error: "You can't change your own account." };
   try {
     await withUser("admin", s.userId, (db) =>
       db.query("UPDATE users SET status = $1, failed_logins = 0 WHERE id = $2 AND role <> 'system'", [status, userId]),
@@ -133,6 +159,39 @@ export async function setUserStatus(userId: number, status: "active" | "locked")
   }
   revalidatePath("/admin");
   return { ok: true };
+}
+
+/**
+ * Admin adds a user. A one-time temporary password is generated here, only its bcrypt
+ * hash goes to the database (admin_create_user, migration 013), and the plain password
+ * is returned once so the admin can hand it over.
+ */
+export async function adminCreateUser(input: { name: string; email: string; role: Role }):
+  Promise<{ ok: true; user: AppUser; tempPassword: string } | { ok: false; error: string }> {
+  const s = await requireRole("admin");
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  if (name.length < 2 || name.length > 100) return { ok: false, error: "Enter a full name (at least 2 characters)." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Enter a valid email address." };
+  if (!["customer", "cashier", "admin"].includes(input.role)) return { ok: false, error: "Choose a role." };
+  const tempPassword = `Midas-${crypto.randomBytes(6).toString("base64url")}`;
+  const hash = await bcrypt.hash(tempPassword, 10);
+  try {
+    const user = await withUser("admin", s.userId, async (db) => {
+      const r = await db.query("SELECT admin_create_user($1, $2, $3, $4) AS id", [email, name, input.role, hash]);
+      const u = await db.query(
+        "SELECT id, full_name, email, role, status, failed_logins, created_at, last_login_at FROM users WHERE id = $1",
+        [r.rows[0].id],
+      );
+      return toAppUser(u.rows[0]);
+    });
+    revalidatePath("/admin");
+    return { ok: true, user, tempPassword };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("already exists")) return { ok: false, error: "A user with that email already exists." };
+    return { ok: false, error: userMessage(err) };
+  }
 }
 
 /* Cashier -------------------------------------------------------------------------- */

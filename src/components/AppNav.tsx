@@ -3,57 +3,67 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./Logo";
-import { Activity, Home, Logout, Shield, Transfer, User, Wallet } from "./Icons";
+import { Activity, Home, Logout, QrCode, Scan, Shield, Transfer, User, Wallet } from "./Icons";
 import { cn } from "@/lib/format";
 import { logout } from "@/app/actions";
+import { triggerHaptic } from "@/lib/haptics";
 
 const items = [
   { href: "/dashboard", label: "Home", icon: Home },
-  { href: "/wallets", label: "Wallets", icon: Wallet },
+  { href: "/wallets", label: "Cards & Pockets", icon: Wallet },
   { href: "/send", label: "Transfers", icon: Transfer },
+  { href: "/qr", label: "Scan & Pay", icon: QrCode },
   { href: "/activity", label: "Activity", icon: Activity },
   { href: "/security", label: "Security", icon: Shield },
 ];
 
 /** Desktop sidebar (lg and up). */
-export function Sidebar({ name }: { name: string }) {
+export function Sidebar() {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-7 border-r border-line px-5 py-7 lg:flex">
-      <Link href="/dashboard" className="px-2">
+    <nav aria-label="Main" className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-panel/50 px-4 py-6 lg:flex">
+      <Link href="/dashboard" className="px-2.5 py-1">
         <Logo />
       </Link>
-      <div className="flex flex-col gap-1">
+      <div className="mt-7 flex flex-col gap-0.5">
         {items.map(({ href, label, icon: Icon }) => {
           const on = path === href;
           return (
             <Link
               key={href}
               href={href}
+              onClick={() => triggerHaptic("light")}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-sm transition",
-                on ? "bg-panel-2 font-medium text-fg" : "text-muted hover:bg-panel hover:text-fg",
+                "flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-[14px] transition-colors duration-150",
+                on
+                  ? "border border-line-2 bg-panel-2 font-medium text-fg"
+                  : "border border-transparent text-muted hover:bg-panel hover:text-fg",
               )}
             >
-              <Icon size={18} />
+              <Icon size={17} className={on ? "text-blue-tint" : "text-dim"} />
               {label}
             </Link>
           );
         })}
       </div>
-      <div className="mt-auto flex flex-col gap-3">
-        <div className="flex flex-col gap-2 rounded-[18px] border border-[#1E1E24] bg-panel p-4">
-          <div className="flex items-center gap-2 text-[13px] font-semibold">
-            <span className="h-2 w-2 rounded-full bg-lime" />
+      <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+        <div className="px-2.5">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-fg">
+            <Shield size={14} className="shrink-0 text-lime" />
             Tamper-evident ledger
           </div>
-          <p className="text-xs leading-relaxed text-muted">Every peso you move is recorded in a SHA-256 hash chain that is checked every hour.</p>
+          <p className="mono-num mt-1 text-[11px] text-muted">
+            SHA-256 chain · checked hourly
+          </p>
         </div>
         <form action={logout}>
-          <button type="submit" className="flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-sm text-muted hover:bg-panel hover:text-fg">
-            <Logout size={18} />
-            Log out <span className="truncate text-dim">· {name.split(" ")[0]}</span>
+          <button
+            type="submit"
+            className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-[14px] text-muted transition-colors duration-150 hover:bg-panel hover:text-fg"
+          >
+            <Logout size={17} className="text-dim" />
+            Log out
           </button>
         </form>
       </div>
@@ -61,33 +71,79 @@ export function Sidebar({ name }: { name: string }) {
   );
 }
 
-/** Floating pill nav for phones and tablets (below lg). */
+/** Mobile bottom navigation bar with prominent raised Center QR Scanner button. */
 export function BottomNav() {
   const path = usePathname();
-  const mobile = [
+  const left = [
     { href: "/dashboard", label: "Home", icon: Home },
-    { href: "/send", label: "Transfers", icon: Transfer },
-    { href: "/wallets", label: "Wallets", icon: Wallet },
+    { href: "/send", label: "Send", icon: Transfer },
+  ];
+  const right = [
+    { href: "/wallets", label: "Cards", icon: Wallet },
     { href: "/profile", label: "Profile", icon: User },
   ];
+  const qrActive = path === "/qr";
+
   return (
     <nav
       aria-label="Main"
-      className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#2A2A31] bg-[rgba(28,28,33,.82)] p-1.5 shadow-[0_10px_30px_rgba(0,0,0,.6)] backdrop-blur-xl lg:hidden"
+      className="fixed bottom-3.5 left-1/2 z-50 flex w-[calc(100%-1.5rem)] max-w-[390px] -translate-x-1/2 items-center justify-between rounded-2xl border border-line-2 bg-panel/95 px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.65)] backdrop-blur-xl lg:hidden"
     >
-      {mobile.map(({ href, label, icon: Icon }) => {
-        const on = path === href;
-        return on ? (
-          <Link key={href} href={href} aria-current="page" className="flex h-11 items-center gap-2 rounded-full bg-fg px-4.5 text-sm font-semibold text-ink">
-            <Icon size={18} />
-            {label}
-          </Link>
-        ) : (
-          <Link key={href} href={href} aria-label={label} className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:text-fg">
-            <Icon size={20} />
-          </Link>
-        );
-      })}
+      <div className="flex flex-1 items-center justify-around">
+        {left.map(({ href, label, icon: Icon }) => {
+          const on = path === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => triggerHaptic("light")}
+              aria-current={on ? "page" : undefined}
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-1.5 text-[11px] font-medium transition-colors",
+                on ? "text-fg" : "text-muted hover:text-fg",
+              )}
+            >
+              <Icon size={18} className={on ? "text-blue-tint" : undefined} />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Prominent raised center QR button */}
+      <Link
+        href="/qr"
+        onClick={() => triggerHaptic("medium")}
+        aria-label="Scan QR or show my QR"
+        aria-current={qrActive ? "page" : undefined}
+        className={cn(
+          "relative -mt-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue text-white shadow-[0_10px_28px_rgba(59,111,245,0.48)] ring-4 ring-ink transition-transform active:scale-95",
+          qrActive && "bg-blue-soft ring-blue/40",
+        )}
+      >
+        <Scan size={23} strokeWidth={2.2} />
+      </Link>
+
+      <div className="flex flex-1 items-center justify-around">
+        {right.map(({ href, label, icon: Icon }) => {
+          const on = path === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => triggerHaptic("light")}
+              aria-current={on ? "page" : undefined}
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-1.5 text-[11px] font-medium transition-colors",
+                on ? "text-fg" : "text-muted hover:text-fg",
+              )}
+            >
+              <Icon size={18} className={on ? "text-blue-tint" : undefined} />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/format";
 
 /**
  * Launch screen, shown once per browser tab.
@@ -12,18 +13,15 @@ import { useEffect, useState } from "react";
  * intro already ran in this tab, so returning visitors never see a flash of it.
  */
 const KEY = "midas:intro-seen";
-const DURATION = 3000; // ms, total time on screen
+const DURATION = 1400; // ms, crisp non-bloated launch intro
 
 export default function Splash() {
   const [phase, setPhase] = useState<"in" | "out" | "done">("in");
 
   useEffect(() => {
-    // The inline script in layout.tsx adds `intro-seen` before React loads if the intro
-    // already played in this tab. Read that class (not sessionStorage) so React's
-    // dev-mode double run of effects can't hide the intro on the very first visit.
-    // Add ?intro to any URL to force the intro to play again (handy for demos).
     const forced = new URLSearchParams(window.location.search).has("intro");
-    if (!forced && document.documentElement.classList.contains("intro-seen")) {
+    const onWelcome = window.location.pathname === "/";
+    if (!forced && (!onWelcome || document.documentElement.classList.contains("intro-seen"))) {
       setPhase("done");
       return;
     }
@@ -32,10 +30,16 @@ export default function Splash() {
     } catch {
       /* storage blocked: just play it */
     }
-    // With "reduce motion" on, CSS swaps in a gentle fade-only version of the same length.
-    const out = window.setTimeout(() => setPhase("out"), DURATION - 500);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
+        setPhase("done");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const out = window.setTimeout(() => setPhase("out"), DURATION - 400);
     const done = window.setTimeout(() => setPhase("done"), DURATION);
     return () => {
+      window.removeEventListener("keydown", onKeyDown);
       window.clearTimeout(out);
       window.clearTimeout(done);
     };
@@ -45,9 +49,10 @@ export default function Splash() {
 
   return (
     <div
-      aria-hidden="true"
+      role="dialog"
+      aria-label="Midas launch screen"
       onClick={() => setPhase("done")}
-      className={`splash fixed inset-0 z-[9999] grid cursor-pointer place-items-center bg-ink ${phase === "out" ? "splash-out" : ""}`}
+      className={cn("splash fixed inset-0 z-[9999] grid cursor-pointer place-items-center bg-ink", phase === "out" && "splash-out")}
     >
       <div className="splash-glow pointer-events-none absolute inset-0" />
       <div className="relative flex flex-col items-center">

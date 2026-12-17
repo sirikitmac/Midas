@@ -13,7 +13,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { Role } from "./types";
+import type { Role } from "./mock-data";
 
 export type Session = { userId: number; role: Role; name: string; exp: number };
 

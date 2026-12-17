@@ -31,15 +31,20 @@ Open http://localhost:3000. Demo accounts (synthetic), password `Midas-Demo-2026
 | `carla@midas.test` | cashier | `/cashier` |
 | `admin@midas.test` | admin | `/admin` |
 
-| Route | Screen | Database role used |
+| Route | Screen | Database |
 | --- | --- | --- |
-| `/login` | Sign in: bcrypt check, 5 failures lock the account | `midas_customer_app` (via `get_login` / `record_login`) |
-| `/dashboard` | Wallet cards, balances, recent activity, quick send, last 7 days | `midas_customer_app` + row-level security |
-| `/send` | Send money (keypad, recipients, find by email) | `transfer()` with an idempotency key |
-| `/activity` | Full history from the ledger | `my_activity()` |
-| `/cashier` | Find a customer, record cash in / cash out | `midas_cashier_app` |
-| `/admin` | KPIs, **audit chain integrity check**, audit log, users (lock/unlock), alerts, WAL archiving | `midas_admin_app` |
-| `/wallets`, `/security`, `/profile` | Placeholders | |
+| `/login` | Sign in: bcrypt check, 5 failures lock the account | `get_login` / `record_login` |
+| `/dashboard` | Wallet cards, balances, quick send, cash-in/bills actions, spending breakdown, activity | `customerSnapshot()` as `midas_customer_app`, row-level security |
+| `/send` | Send money (keypad, slide-to-pay over ₱1,000, find by email) | `transfer()` with an idempotency key |
+| `/qr` | Scan & pay a merchant, or show your own QR | `transfer()` to a synthetic merchant account (migration 013) |
+| Bills (dashboard) | Pay a biller | `transfer()` to a synthetic biller account, category `bills` |
+| `/activity`, `/profile`, `/wallets`, `/security` | History, profile, cards and pockets, security | From the same snapshot |
+| `/cashier` | Find a customer, record cash in / cash out | `cash_in()` / `cash_out()` as `midas_cashier_app` |
+| `/admin` | KPIs, **audit chain integrity check**, audit log, users (lock / unlock / disable / add), alerts, WAL archiving | `midas_admin_app` |
+
+**Shown on screen only, not stored yet:** savings goals, card freeze / daily limit / virtual card
+settings, money requests, notifications. Customers can't cash in or out from the app; the
+cashier records it at the counter, as in a real e-wallet's partner outlets.
 
 **How the app talks to the database** (`src/lib/db.ts`): one connection pool per role, each
 logging in as that role's own least-privilege user over TLS (verify-full). Every request is one
@@ -65,15 +70,17 @@ src/
   app/
     actions.ts               Server actions: login, send money, integrity check, lock/unlock, cash in/out
     login/                   Sign-in
-    (app)/                   Customer screens (layout requires a customer session)
+    (app)/                   Customer screens; the layout loads the customer's data into WalletStore
     cashier/                 Cashier counter
     admin/                   Admin dashboard, IntegrityPanel, UserStatusButton
-  components/                Logo, Icons, WalletHero (card stack), AppNav, TransactionList, Splash
+  components/                WalletStore (client store backed by the server actions), WalletHero, CardCarousel,
+                             SlideToPay, CelebratoryReceipt, SpendingRing, SavingsGoalsPanel, AppNav, …
   lib/
     db.ts                    Pools per role, withUser() transaction helper, safe error messages
     session.ts               Signed session cookie, requireRole()
     queries.ts               Read queries per screen
-    types.ts                 Shapes the screens use (money = integer centavos)
+    mock-data.ts             Types the screens use; sample lists for merchants, billers, savings goals
+    wallet-logic.ts          Pure helpers (peso parsing, filters, pagination) + their unit tests
     format.ts                Peso formatting
 db/                          See db/README.md
 ```
