@@ -1,0 +1,222 @@
+ set_config 
+------------
+ 2
+(1 row)
+
+ set_config 
+------------
+ 5
+(1 row)
+
+ set_config 
+------------
+ 6
+(1 row)
+
+ set_config 
+------------
+ 2
+(1 row)
+
+ set_config 
+------------
+ 5
+(1 row)
+
+ set_config 
+------------
+ 3
+(1 row)
+
+
+== midas_customer (logged in as Andrea) ==
+ set_config 
+------------
+ 2
+(1 row)
+
+ sees 
+------
+ 
+(1 row)
+
+psql:/tests/access.sql:68: NOTICE:  PASS  [midas_customer] RLS: sees only her own wallets  (3 rows)
+ sees 
+------
+ 
+(1 row)
+
+psql:/tests/access.sql:69: NOTICE:  PASS  [midas_customer] RLS: sees only her own user row  (1 rows)
+psql:/tests/access.sql:71: NOTICE:  PASS  [midas_customer] RLS: Juan's wallet is invisible  (0 rows)
+ sees 
+------
+ 
+(1 row)
+
+psql:/tests/access.sql:72: NOTICE:  PASS  [midas_customer] allowed: read own balances  (3 rows)
+ allowed 
+---------
+ 
+(1 row)
+
+ allowed 
+---------
+ 
+(1 row)
+
+psql:/tests/access.sql:75: NOTICE:  PASS  [midas_customer] allowed: send money with transfer()  (1 rows)
+psql:/tests/access.sql:76: NOTICE:  PASS  [midas_customer] denied:  read password hashes  ->  [42501] permission denied for table users
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:77: NOTICE:  PASS  [midas_customer] denied:  edit a balance directly  ->  [42501] permission denied for table wallets
+ denied 
+--------
+ 
+(1 row)
+
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:80: NOTICE:  PASS  [midas_customer] denied:  insert ledger entries directly  ->  [42501] permission denied for table ledger_entries
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:82: NOTICE:  PASS  [midas_customer] denied:  cash in (cashier only)  ->  [42501] permission denied for function cash_in
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:83: NOTICE:  PASS  [midas_customer] denied:  reverse a transaction (admin only)  ->  [42501] permission denied for function reverse_transaction
+
+== midas_cashier (logged in as Carla) ==
+ set_config 
+------------
+ 5
+(1 row)
+
+psql:/tests/access.sql:90: NOTICE:  PASS  [midas_cashier] allowed: look up customers  (5 rows)
+ allowed 
+---------
+ 
+(1 row)
+
+ allowed 
+---------
+ 
+(1 row)
+
+psql:/tests/access.sql:91: NOTICE:  PASS  [midas_cashier] allowed: read balances  (5 rows)
+ allowed 
+---------
+ 
+(1 row)
+
+psql:/tests/access.sql:93: NOTICE:  PASS  [midas_cashier] allowed: cash in PHP 1,000  (1 rows)
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:94: NOTICE:  PASS  [midas_cashier] denied:  read password hashes  ->  [42501] permission denied for table users
+psql:/tests/access.sql:97: NOTICE:  PASS  [midas_cashier] denied:  send money as a customer  ->  [42501] permission denied for function transfer
+ denied 
+--------
+ 
+(1 row)
+
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:98: NOTICE:  PASS  [midas_cashier] denied:  change a user's status  ->  [42501] permission denied for table users
+
+== midas_admin (logged in as System Admin) ==
+ set_config 
+------------
+ 6
+(1 row)
+
+ allowed 
+---------
+ 
+(1 row)
+
+psql:/tests/access.sql:105: NOTICE:  PASS  [midas_admin] allowed: read all transactions  (1 rows)
+psql:/tests/access.sql:107: NOTICE:  PASS  [midas_admin] allowed: lock a customer account  (1 rows)
+ allowed 
+---------
+ 
+(1 row)
+
+ allowed 
+---------
+ 
+(1 row)
+
+psql:/tests/access.sql:109: NOTICE:  PASS  [midas_admin] allowed: reverse a transaction  (1 rows)
+psql:/tests/access.sql:110: NOTICE:  PASS  [midas_admin] denied:  read password hashes  ->  [42501] permission denied for table users
+ denied 
+--------
+ 
+(1 row)
+
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:111: NOTICE:  PASS  [midas_admin] denied:  edit the ledger  ->  [42501] permission denied for table ledger_entries
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:112: NOTICE:  PASS  [midas_admin] denied:  make someone an admin  ->  [42501] permission denied for table users
+
+== midas_auditor ==
+ set_config 
+------------
+ 
+(1 row)
+
+ allowed 
+---------
+ 
+(1 row)
+
+psql:/tests/access.sql:119: NOTICE:  PASS  [midas_auditor] allowed: read the ledger  (1 rows)
+ allowed 
+---------
+ 
+(1 row)
+
+psql:/tests/access.sql:120: NOTICE:  PASS  [midas_auditor] allowed: read transactions  (1 rows)
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:121: NOTICE:  PASS  [midas_auditor] denied:  read users  ->  [42501] permission denied for table users
+psql:/tests/access.sql:122: NOTICE:  PASS  [midas_auditor] denied:  move money  ->  [42501] permission denied for function cash_in
+ denied 
+--------
+ 
+(1 row)
+
+ denied 
+--------
+ 
+(1 row)
+
+psql:/tests/access.sql:123: NOTICE:  PASS  [midas_auditor] denied:  change anything  ->  [42501] permission denied for table transactions
+
+All test changes rolled back.

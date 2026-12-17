@@ -1,0 +1,98 @@
+
+== Keys and constraints ==
+psql:/tests/constraints.sql:43: NOTICE:  PASS  Foreign key: ledger entry for a wallet that does not exist  ->  rejected [23503] insert or update on table "ledger_entries" violates foreign key constraint "ledger_entries_wallet_id_fkey"
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:47: NOTICE:  PASS  CHECK: ledger amount of zero  ->  rejected [23514] new row for relation "ledger_entries" violates check constraint "ledger_entries_amount_not_zero"
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:51: NOTICE:  PASS  CHECK: badly formatted email  ->  rejected [23514] new row for relation "users" violates check constraint "users_email_format"
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:55: NOTICE:  PASS  CHECK: plain-text password instead of a bcrypt hash  ->  rejected [23514] new row for relation "users" violates check constraint "users_password_is_hashed"
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:59: NOTICE:  PASS  UNIQUE: same email with different letter case  ->  rejected [23505] duplicate key value violates unique constraint "users_email_lower_key"
+ expect_error 
+--------------
+ 
+(1 row)
+
+
+== Double-entry ledger ==
+psql:/tests/constraints.sql:63: NOTICE:  PASS  CHECK: unknown wallet type  ->  rejected [23514] new row for relation "wallets" violates check constraint "wallets_type_valid"
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:73: NOTICE:  PASS  Unbalanced transaction: money created from nothing (+500 only)  ->  rejected [23514] Transaction 504432 is unbalanced: 1 entries summing to 50000 (must be at least 2 entries summing to 0)
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:76: NOTICE:  PASS  Append-only: UPDATE a posted ledger entry  ->  rejected [42501] ledger_entries is append-only (UPDATE blocked): post a reversal transaction instead
+psql:/tests/constraints.sql:79: NOTICE:  PASS  Append-only: DELETE a posted ledger entry  ->  rejected [42501] ledger_entries is append-only (DELETE blocked): post a reversal transaction instead
+ expect_error 
+--------------
+ 
+(1 row)
+
+
+== transfer() business rules (as Andrea) ==
+ set_config 
+------------
+ 2
+(1 row)
+
+psql:/tests/constraints.sql:89: NOTICE:  PASS  Send more than the balance  ->  rejected [23514] Insufficient balance: 4122785 centavos available, 999999999999 requested
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:94: NOTICE:  PASS  Send to the same wallet  ->  rejected [22023] Cannot send to the same wallet
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:100: NOTICE:  PASS  Send from someone else's wallet  ->  rejected [42501] You can only send from your own wallet
+ expect_error 
+--------------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:106: NOTICE:  PASS  Negative amount  ->  rejected [22023] Amount must be greater than zero
+ expect_ok 
+-----------
+ 
+(1 row)
+
+psql:/tests/constraints.sql:112: NOTICE:  PASS  Valid transfer of PHP 150.00 to Juan  ->  accepted
+psql:/tests/constraints.sql:131: NOTICE:  PASS  Double-click: same key twice posts once (transaction 504434)
+
+All test changes rolled back.

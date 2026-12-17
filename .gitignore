@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# database: secrets, certificates and backups never go in Git
+!.env.example
+db/.env
+db/certs/
+db/backups/

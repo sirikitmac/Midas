@@ -1,0 +1,48 @@
+== Server ==
+                                                   postgres_version                                                   |          started_at           |     uptime      
+----------------------------------------------------------------------------------------------------------------------+-------------------------------+-----------------
+ PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit | 2026-12-12 18:44:53.773175+08 | 00:01:47.094255
+
+== TLS and checksums ==
+ ssl_enabled | min_tls | data_checksums 
+-------------+---------+----------------
+ on          | TLSv1.2 | on
+
+== Connections (limit: max_connections) ==
+ total | active | idle_in_transaction | max_connections 
+-------+--------+---------------------+-----------------
+     1 |      1 |                   0 |              50
+
+== Connections without TLS (should be 0 rows except local socket) ==
+ usename | client_addr | ssl 
+---------+-------------+-----
+
+== Size ==
+ database_size 
+---------------
+ 197 MB
+
+   table_name    | live_rows | dead_rows | last_autovacuum | last_vacuum |         last_analyze          | last_autoanalyze 
+-----------------+-----------+-----------+-----------------+-------------+-------------------------------+------------------
+ ledger_entries  |   1008862 |        12 |                 |             | 2026-12-12 18:46:15.972626+08 | 
+ transactions    |    504431 |         7 |                 |             | 2026-12-12 18:46:15.906092+08 | 
+ wallets         |      9432 |         0 |                 |             | 2026-12-12 18:46:16.016719+08 | 
+ users           |      5006 |         2 |                 |             | 2026-12-12 18:46:16.007192+08 | 
+ job             |         0 |         0 |                 |             | 2026-12-12 18:46:15.852808+08 | 
+ job_run_details |         0 |         0 |                 |             | 2026-12-12 18:46:15.852633+08 | 
+
+== WAL archiving (log-based backups) ==
+ archived_count |    last_archived_wal     |      last_archived_time       | failed_count | last_failed_wal | last_failed_time 
+----------------+--------------------------+-------------------------------+--------------+-----------------+------------------
+             24 | 000000010000000000000019 | 2026-12-12 18:46:14.513155+08 |            0 |                 | 
+
+== Ledger integrity: every transaction balances (expect 0) ==
+ unbalanced_transactions 
+-------------------------
+                       0
+
+== Locked accounts ==
+ locked_users | users_with_failed_logins 
+--------------+--------------------------
+            0 |                        0
+
