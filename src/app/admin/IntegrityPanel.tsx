@@ -1,39 +1,47 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { AuditLogEntry } from "@/lib/mock-data";
+import { runIntegrityCheck } from "@/app/actions";
 import { cn, formatInt, shortTime } from "@/lib/format";
 import { paginate } from "@/lib/wallet-logic";
 import { Alert, Check, Refresh, Search, Shield } from "@/components/Icons";
 
-type Status = "idle" | "running" | "ok" | "broken";
+type Status = "never" | "running" | "ok" | "broken";
+type Verification = { at: string; ok: boolean; rows: number; brokenAt: number | null; problem: string | null } | null;
 
 const AUDIT_PAGE_SIZE = 5;
 
 /**
- * Tamper-evident audit trail demo (innovation track T6).
- * "Run integrity check" walks the hash chain; "Simulate tamper" alters one row
- * so the next check fails, which is the evidence the rubric asks for.
+ * Tamper-evident audit trail (innovation track T6).
+ * "Run integrity check" calls verify_audit_chain() in PostgreSQL, which recomputes the
+ * SHA-256 of every audit row, checks each row's link to the one before it, the head and
+ * the hourly anchors, and returns the first broken row. The result is stored, so the
+ * hourly pg_cron check and this button share one history.
  *
- * TODO(db): call a SQL function such as verify_audit_chain() that recomputes
- * sha256(prev_hash || row) for every row and returns the first broken id.
+ * Live demo: as postgres in pgAdmin run db/tests/tamper-live.sql (edits one row with the
+ * protection switched off), press the button: it names the broken row. Run
+ * db/tests/untamper-live.sql and press it again: intact.
  */
-export default function IntegrityPanel({ entries, totalEntries }: { entries: AuditLogEntry[]; totalEntries: number }) {
-  const [rows, setRows] = useState(entries);
-  const [status, setStatus] = useState<Status>("ok");
-  const [checkedAt, setCheckedAt] = useState("2 min ago");
-  const [brokenId, setBrokenId] = useState<number | null>(null);
+export default function IntegrityPanel({
+  entries,
+  totalEntries,
+  initial,
+}: {
+  entries: AuditLogEntry[];
+  totalEntries: number;
+  initial: Verification;
+}) {
+  const rows = entries;
+  const [result, setResult] = useState<Verification>(initial);
+  const [pending, start] = useTransition();
+  const [checkError, setCheckError] = useState("");
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [page, setPage] = useState(1);
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
+  const status: Status = pending ? "running" : !result ? "never" : result.ok ? "ok" : "broken";
+  const brokenId = result && !result.ok ? result.brokenAt : null;
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -51,6 +59,7 @@ export default function IntegrityPanel({ entries, totalEntries }: { entries: Aud
         String(r.id).includes(q) ||
         r.actor.toLowerCase().includes(q) ||
         r.action.toLowerCase().includes(q) ||
+        r.target.toLowerCase().includes(q) ||
         r.ip.toLowerCase().includes(q) ||
         r.hash.toLowerCase().includes(q),
     );
@@ -59,38 +68,23 @@ export default function IntegrityPanel({ entries, totalEntries }: { entries: Aud
   const paged = useMemo(() => paginate(filteredRows, page, AUDIT_PAGE_SIZE), [filteredRows, page]);
 
   function runCheck() {
-    if (status === "running") return;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setStatus("running");
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      const bad = rows.find((r) => !r.valid);
-      setBrokenId(bad?.id ?? null);
-      setStatus(bad ? "broken" : "ok");
-      setCheckedAt("just now");
-      if (bad) {
-        setQuery("");
-        setDebouncedQuery("");
-        const idx = rows.findIndex((r) => r.id === bad.id);
-        if (idx >= 0) setPage(Math.floor(idx / AUDIT_PAGE_SIZE) + 1);
+    if (pending) return;
+    setCheckError("");
+    start(async () => {
+      try {
+        const v = await runIntegrityCheck();
+        setResult(v);
+        if (!v.ok && v.brokenAt !== null) {
+          // Jump to the broken row if it is among the rows shown.
+          setQuery("");
+          setDebouncedQuery("");
+          const idx = rows.findIndex((r) => r.id === v.brokenAt);
+          if (idx >= 0) setPage(Math.floor(idx / AUDIT_PAGE_SIZE) + 1);
+        }
+      } catch {
+        setCheckError("The check could not run. Is the database reachable?");
       }
-    }, 900);
-  }
-
-  function simulateTamper() {
-    // Pretend someone ran: UPDATE audit_logs SET action = 'LOGIN_SUCCESS' WHERE id = 18200;
-    setRows((rs) => rs.map((r) => (r.id === 18200 ? { ...r, action: "LOGIN_SUCCESS", valid: false } : r)));
-    setStatus("idle");
-  }
-
-  function reset() {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    setRows(entries);
-    setBrokenId(null);
-    setStatus("ok");
+    });
   }
 
   return (
@@ -111,13 +105,14 @@ export default function IntegrityPanel({ entries, totalEntries }: { entries: Aud
               {status === "broken" ? <Alert size={20} /> : <Shield size={20} />}
             </div>
             <div>
-              <h2 className="num text-[17px] font-semibold tracking-tight">Ledger integrity</h2>
+              <h2 className="num text-[17px] font-semibold tracking-tight">Audit chain integrity</h2>
               <p className="mt-0.5 text-xs text-muted" aria-live="polite">
-                {status === "running" && "Verifying hash chain…"}
-                {status === "ok" && `Hash chain intact · ${formatInt(totalEntries)} entries · checked ${checkedAt}`}
-                {status === "broken" && `Chain broken at entry #${brokenId}: row was modified after it was written`}
-                {status === "idle" && "A row changed since the last check. Run the check again."}
+                {status === "running" && "Recomputing every SHA-256 hash in the chain…"}
+                {status === "never" && `${formatInt(totalEntries)} audit rows · not checked yet`}
+                {status === "ok" && result && `Hash chain intact · ${formatInt(result.rows)} rows verified · ${shortTime(result.at)}`}
+                {status === "broken" && result && <span className="text-danger">{result.problem}</span>}
               </p>
+              {checkError && <p role="alert" className="mt-0.5 text-xs text-danger">{checkError}</p>}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -130,23 +125,6 @@ export default function IntegrityPanel({ entries, totalEntries }: { entries: Aud
               <Refresh size={14} className={status === "running" ? "animate-spin" : ""} />
               Run integrity check
             </button>
-            {status === "broken" || rows !== entries ? (
-              <button
-                type="button"
-                onClick={reset}
-                className="h-9 rounded-lg border border-line-2 px-3.5 text-xs font-medium text-fg transition hover:border-muted"
-              >
-                Reset demo
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={simulateTamper}
-                className="h-9 rounded-lg border border-line-2 px-3.5 text-xs font-medium text-warn transition hover:border-warn/60"
-              >
-                Simulate tamper
-              </button>
-            )}
           </div>
         </div>
       </section>

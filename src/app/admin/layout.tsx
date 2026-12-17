@@ -1,17 +1,26 @@
-import Link from "next/link";
 import Logo from "@/components/Logo";
+import { WalletProvider } from "@/components/WalletStore";
+import { logout } from "@/app/actions";
+import { adminUsers } from "@/lib/queries";
+import { requireRole } from "@/lib/session";
 import { Activity, Database, Home, Logout, Shield, Users } from "@/components/Icons";
 
 const NAV = [
   { href: "#overview", label: "Overview", icon: Home },
-  { href: "#integrity", label: "Ledger integrity", icon: Shield },
+  { href: "#integrity", label: "Audit integrity", icon: Shield },
   { href: "#audit", label: "Audit log", icon: Activity },
   { href: "#users", label: "Users & roles", icon: Users },
   { href: "#backups", label: "Backups", icon: Database },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export const dynamic = "force-dynamic";
+
+/** Admin shell. Admins only; users come from PostgreSQL as midas_admin. */
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const session = await requireRole("admin");
+  const users = await adminUsers(session);
   return (
+    <WalletProvider initial={{ users }}>
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Mobile / tablet admin top navigation */}
       <header className="sticky top-0 z-30 border-b border-line bg-ink/95 backdrop-blur lg:hidden">
@@ -21,13 +30,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <span className="h-3.5 w-px bg-line-2" aria-hidden="true" />
             <span className="text-xs font-medium tracking-wide text-muted">Admin</span>
           </div>
-          <Link
-            href="/login"
-            className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted transition hover:border-line-2 hover:text-fg"
-          >
-            <Logout size={14} />
-            Log out
-          </Link>
+          <form action={logout}>
+            <button
+              type="submit"
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted transition hover:border-line-2 hover:text-fg"
+            >
+              <Logout size={14} />
+              Log out
+            </button>
+          </form>
         </div>
         <nav aria-label="Admin sections" className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-line/70 px-4 py-2 sm:px-6">
           {NAV.map(({ href, label, icon: Icon }) => (
@@ -62,16 +73,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           ))}
         </div>
         <div className="mt-auto border-t border-line pt-3">
-          <Link
-            href="/login"
-            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:bg-panel hover:text-fg"
-          >
-            <Logout size={16} />
-            Log out
-          </Link>
+          <form action={logout}>
+            <button
+              type="submit"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:bg-panel hover:text-fg"
+            >
+              <Logout size={16} />
+              Log out
+            </button>
+          </form>
         </div>
       </nav>
       <main className="min-w-0 flex-1 px-5 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-8">{children}</main>
     </div>
+    </WalletProvider>
   );
 }

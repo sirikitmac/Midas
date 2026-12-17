@@ -8,14 +8,14 @@ import ContactAvatar from "@/components/ContactAvatar";
 import SpendingRing from "@/components/SpendingRing";
 import { Bell, ChevronRight, Plus, Search } from "@/components/Icons";
 import { LogoMark } from "@/components/Logo";
-import { useWalletStore } from "@/components/WalletStore";
-import { currentUser } from "@/lib/mock-data";
+import { useMe, useWalletStore } from "@/components/WalletStore";
 import { peso, shortTime } from "@/lib/format";
 import { filterTransactions } from "@/lib/wallet-logic";
 import { triggerHaptic } from "@/lib/haptics";
 
 export default function DashboardClient({ today, greeting }: { today: string; greeting: string }) {
   const { wallets, transactions, contacts, savingsGoals, notifications, markNotificationsRead } = useWalletStore();
+  const me = useMe();
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -70,7 +70,7 @@ export default function DashboardClient({ today, greeting }: { today: string; gr
           <div className="min-w-0">
             <div className="text-xs text-muted">{today}</div>
             <h1 className="num mt-0.5 truncate text-[18px] font-semibold tracking-[-0.02em] sm:text-[26px]">
-              {greeting}, {currentUser.firstName}
+              {greeting}, {me.firstName}
             </h1>
           </div>
         </div>
@@ -128,10 +128,10 @@ export default function DashboardClient({ today, greeting }: { today: string; gr
           </div>
           <Link
             href="/profile"
-            aria-label={`${currentUser.name}'s profile`}
+            aria-label={`${me.name}'s profile`}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-line-2 bg-panel-2 text-sm font-semibold text-fg transition-colors hover:border-muted"
           >
-            {currentUser.firstName[0]}
+            {me.firstName[0]}
           </Link>
         </div>
       </header>

@@ -123,7 +123,7 @@ test("applyWalletOperation handles cash_in, cash_out, bill, and request", () => 
       walletId: "w_main",
       kind: "bill",
       amountCentavos: 120000,
-      counterparty: "Meralco Electric",
+      counterparty: "Lanao Power and Light",
       nowIso: "2026-12-13T12:10:00+08:00",
       refCode: "MD-20000002",
     });

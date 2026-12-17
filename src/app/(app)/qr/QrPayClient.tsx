@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { currentUser, qrMerchants, type QrMerchant } from "@/lib/mock-data";
+import { qrMerchants, type QrMerchant } from "@/lib/mock-data";
 import { cn, peso } from "@/lib/format";
 import { HIGH_VALUE_SLIDER_THRESHOLD, parsePesoInputToCentavos } from "@/lib/wallet-logic";
 import { triggerHaptic } from "@/lib/haptics";
-import { useWalletStore } from "@/components/WalletStore";
+import { useMe, useWalletStore } from "@/components/WalletStore";
 import SlideToPay from "@/components/SlideToPay";
 import CelebratoryReceipt from "@/components/CelebratoryReceipt";
 import { ArrowRight, Check, ChevronLeft, Copy, QrCode, Scan, Share } from "@/components/Icons";
@@ -34,6 +34,7 @@ const QR_CELLS = [
 
 export default function QrPayClient() {
   const { wallets, sendTransfer } = useWalletStore();
+  const me = useMe();
   const [mode, setMode] = useState<Mode>("scan");
   const [scanned, setScanned] = useState<QrMerchant | null>(null);
   const [walletId, setWalletId] = useState(wallets[0].id);
@@ -93,8 +94,8 @@ export default function QrPayClient() {
   async function copyMyQr() {
     triggerHaptic("light");
     const payload = requestCentavos > 0
-      ? `midas://pay/${currentUser.handle}?amount=${(requestCentavos / 100).toFixed(2)}`
-      : `midas://pay/${currentUser.handle}`;
+      ? `midas://pay/${me.handle}?amount=${(requestCentavos / 100).toFixed(2)}`
+      : `midas://pay/${me.handle}`;
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(payload);
@@ -287,12 +288,12 @@ export default function QrPayClient() {
       ) : (
         /* My QR Mode */
         <section className="flex flex-col items-center rounded-2xl border border-line-2 bg-panel p-6 text-center">
-          <div className="text-sm font-semibold text-fg">{currentUser.name}</div>
-          <div className="mono-num mt-0.5 text-xs text-muted">{currentUser.handle} · MD-4821-0091</div>
+          <div className="text-sm font-semibold text-fg">{me.name}</div>
+          <div className="mono-num mt-0.5 text-xs text-muted">{me.handle} · {me.walletNo}</div>
 
           {/* High-contrast crisp QR card */}
           <div className="mt-5 rounded-2xl bg-[#F8F9FA] p-4 shadow-[0_14px_32px_rgba(0,0,0,0.45)]">
-            <svg width="196" height="196" viewBox="0 0 15 15" shapeRendering="crispEdges" role="img" aria-label={`QR code for ${currentUser.name}`}>
+            <svg width="196" height="196" viewBox="0 0 15 15" shapeRendering="crispEdges" role="img" aria-label={`QR code for ${me.name}`}>
               <rect width="15" height="15" fill="#F8F9FA" />
               {QR_CELLS.map((row, y) =>
                 row.split("").map((cell, x) =>

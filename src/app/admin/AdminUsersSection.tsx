@@ -25,6 +25,8 @@ export default function AdminUsersSection() {
   const [role, setRole] = useState<Role>("customer");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Shown once after "Add user": the temporary password (only its hash is stored).
+  const [created, setCreated] = useState<{ email: string; tempPassword: string } | null>(null);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -52,17 +54,18 @@ export default function AdminUsersSection() {
     setError(null);
   }
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (submitting) return;
     setSubmitting(true);
     setError(null);
-    const res = addAdminUser({ name, email, role });
+    const res = await addAdminUser({ name, email, role });
     setSubmitting(false);
     if (!res.ok) {
       setError(res.error);
       return;
     }
+    setCreated({ email: res.user.email, tempPassword: res.tempPassword });
     setModalOpen(false);
   }
 
@@ -81,6 +84,16 @@ export default function AdminUsersSection() {
           Add user
         </button>
       </div>
+
+      {created && (
+        <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-line-2 bg-panel-2 px-4 py-3 text-xs text-muted">
+          <span>
+            Created <span className="text-fg">{created.email}</span>. Temporary password (shown once, only its bcrypt hash is stored):{" "}
+            <span className="mono-num select-all text-fg">{created.tempPassword}</span>
+          </span>
+          <button type="button" onClick={() => setCreated(null)} className="shrink-0 text-dim hover:text-fg">Dismiss</button>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[600px] whitespace-nowrap text-left text-[13px]">
@@ -107,7 +120,7 @@ export default function AdminUsersSection() {
                 <td className={cn("px-2.5 py-3 text-xs font-medium capitalize first:pl-0 last:pr-0", STATUS_STYLE[u.status])}>
                   {u.status}
                 </td>
-                <td className="mono-num px-2.5 py-3 text-xs text-muted first:pl-0 last:pr-0">{shortTime(u.lastLogin)}</td>
+                <td className="mono-num px-2.5 py-3 text-xs text-muted first:pl-0 last:pr-0">{u.lastLogin ? shortTime(u.lastLogin) : "Never"}</td>
                 <td className={cn("mono-num px-2.5 py-3 text-right text-xs first:pl-0 last:pr-0", u.failedLogins24h >= 5 ? "font-semibold text-danger" : "text-muted")}>
                   {u.failedLogins24h}
                 </td>

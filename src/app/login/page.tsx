@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { login } from "@/app/actions";
 import Logo from "@/components/Logo";
 import { Eye, EyeOff, Lock } from "@/components/Icons";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -25,19 +24,18 @@ export default function LoginPage() {
     if (password.length < 8) return setError("Password must be at least 8 characters.");
 
     setLoading(true);
+    // The server checks the bcrypt hash, records the attempt (5 failures in a row lock the
+    // account), sets an HTTP-only signed session cookie and redirects by role.
     try {
-      await new Promise((r) => setTimeout(r, 300));
-      router.push(trimmed.toLowerCase().startsWith("admin@") ? "/admin" : "/dashboard");
+      const result = await login(trimmed, password);
+      if (result?.error) {
+        setError(result.error);
+        setLoading(false);
+      }
     } catch {
       setError("Unable to sign in right now. Please try again.");
       setLoading(false);
     }
-  }
-
-  function signInAsGuest() {
-    if (loading) return;
-    setLoading(true);
-    router.push("/dashboard");
   }
 
   return (
@@ -121,14 +119,6 @@ export default function LoginPage() {
               {loading ? "Signing in…" : "Sign in"}
             </button>
 
-            <button
-              type="button"
-              disabled={loading}
-              onClick={signInAsGuest}
-              className="flex h-10 items-center justify-center rounded-lg border border-line-2 bg-transparent text-sm font-medium text-muted transition-colors hover:border-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Continue as guest
-            </button>
           </form>
 
           <p className="mt-6 border-t border-line pt-5 text-center text-xs text-muted">
@@ -137,7 +127,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => {
                 setError("");
-                setNotice("Use any email + 8-character password (or Continue as guest) to explore the demo.");
+                setNotice("Accounts are created by an admin (Admin → Users & roles → Add user). For the demo, use the accounts below.");
               }}
               className="font-medium text-fg hover:underline"
             >
@@ -149,8 +139,10 @@ export default function LoginPage() {
         <div className="mt-5 flex items-start gap-2.5 px-1 text-xs leading-relaxed text-muted">
           <Lock size={14} className="mt-0.5 shrink-0 text-lime" />
           <span>
-            Demo access: any email with an 8+ character password opens the customer dashboard. Prefix with{" "}
-            <span className="mono-num text-fg">admin@</span> for the admin console.
+            Demo accounts (synthetic data), password <span className="mono-num text-fg">Midas-Demo-2026</span>:{" "}
+            <span className="mono-num text-fg">andrea@midas.test</span> (customer),{" "}
+            <span className="mono-num text-fg">carla@midas.test</span> (cashier),{" "}
+            <span className="mono-num text-fg">admin@midas.test</span> (admin). Five wrong passwords lock the account.
           </span>
         </div>
       </div>

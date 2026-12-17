@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Logo from "./Logo";
 import { Activity, Home, Logout, QrCode, Scan, Shield, Transfer, User, Wallet } from "./Icons";
 import { cn } from "@/lib/format";
+import { logout } from "@/app/actions";
 import { triggerHaptic } from "@/lib/haptics";
 
 const items = [
@@ -50,19 +51,21 @@ export function Sidebar() {
         <div className="px-2.5">
           <div className="flex items-center gap-2 text-[13px] font-medium text-fg">
             <Shield size={14} className="shrink-0 text-lime" />
-            Ledger verified
+            Tamper-evident ledger
           </div>
-          <p className="mono-num mt-1 whitespace-nowrap text-[11px] text-muted">
-            18,204 entries · 2m ago
+          <p className="mono-num mt-1 text-[11px] text-muted">
+            SHA-256 chain · checked hourly
           </p>
         </div>
-        <Link
-          href="/login"
-          className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-[14px] text-muted transition-colors duration-150 hover:bg-panel hover:text-fg"
-        >
-          <Logout size={17} className="text-dim" />
-          Log out
-        </Link>
+        <form action={logout}>
+          <button
+            type="submit"
+            className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-[14px] text-muted transition-colors duration-150 hover:bg-panel hover:text-fg"
+          >
+            <Logout size={17} className="text-dim" />
+            Log out
+          </button>
+        </form>
       </div>
     </nav>
   );

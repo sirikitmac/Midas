@@ -17,6 +17,11 @@ a double-entry ledger, and about 1 million rows of synthetic data.
 | `tests/access.sql` | Shows each role's allowed and denied actions (criterion 3) |
 | `scripts/healthcheck.sql` | Server health report (criterion 2) |
 | `scripts/gen-certs.sh` | Creates the TLS certificates |
+| `run-evidence.ps1` | **Updates an existing database and produces every evidence file** |
+| `tests/hardening.sql`, `sqli.sql`, `encryption.sql` | Hardening scan, SQL injection and encryption tests (criteria 4, 5) |
+| `tests/audit_tamper.sql`, `scripts/anchor-audit.sh` | Tamper-evident audit trail demo and anchors (T6, criterion 7) |
+| `tests/perf.sql`, `tests/concurrency.sh` | Query tuning before/after and concurrency demos (criterion 8) |
+| `scripts/backup.sh`, `scripts/restore-drill.sh` | Encrypted backups and the timed restore drill (criterion 6) |
 
 Not in Git (see `.gitignore`): `.env` (passwords), `certs/` (keys), `backups/`.
 
@@ -55,7 +60,7 @@ docker compose up -d
 docker compose logs -f db
 ```
 Wait for `database system is ready to accept connections`, then press Ctrl+C.
-The first start runs `migrations/001` to `004` automatically.
+The first start runs every file in `migrations/` automatically, in order.
 
 **5. Load the synthetic data** (about 15–30 seconds)
 ```powershell
@@ -77,6 +82,26 @@ Every line should start with `PASS`.
 **7. Health check**
 ```powershell
 docker exec -i -u postgres midas-db psql -d midas -f /scripts/healthcheck.sql
+```
+
+## Updating an existing database and making the evidence
+
+After `git pull`, from this `db` folder:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run-evidence.ps1
+```
+It adds `MIDAS_DATA_KEY` and `MIDAS_BACKUP_KEY` to `.env` if missing (copy both into a
+password manager), restarts the container, applies new migrations, then runs every test,
+demo, backup and restore drill and saves each output in `docs\evidence\`. Takes about a
+minute or two. Safe to run again. On a brand-new database, run steps 1-5 above first.
+
+Individual demos, for the defense:
+```powershell
+docker exec -i -u postgres midas-db psql -d midas -f /tests/audit_tamper.sql     # T6 tamper demo
+docker exec -u postgres midas-db bash /tests/concurrency.sh                      # two users, same record
+docker exec -u postgres midas-db bash /scripts/restore-drill.sh --pitr           # point-in-time restore
+docker exec -i -u postgres midas-db psql -d midas -f /tests/hardening.sql       # hardening scan
+docker exec -i -u postgres midas-db psql -d midas -c "SELECT * FROM verify_audit_chain();"
 ```
 
 ## Connect with pgAdmin

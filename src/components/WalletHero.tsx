@@ -40,7 +40,7 @@ const OP_META: Record<WalletOpKind, { title: string; cta: string; counterpartyLa
   cash_in: { title: "Cash in", cta: "Confirm cash in", counterpartyLabel: "Channel / Cashier", placeholder: "Cashier 03" },
   cash_out: { title: "Cash out", cta: "Confirm cash out", counterpartyLabel: "Channel / Cashier", placeholder: "Cashier 01" },
   request: { title: "Request money", cta: "Send request", counterpartyLabel: "Request from", placeholder: "Mia Reyes" },
-  bill: { title: "Pay bills", cta: "Pay bill now", counterpartyLabel: "Biller name", placeholder: "Meralco Electric" },
+  bill: { title: "Pay bills", cta: "Pay bill now", counterpartyLabel: "Biller name", placeholder: "Lanao Power and Light" },
 };
 
 type Props = { wallets: Wallet[]; compact?: boolean };

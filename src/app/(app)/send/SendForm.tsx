@@ -7,6 +7,7 @@ import { cn, peso } from "@/lib/format";
 import { HIGH_VALUE_SLIDER_THRESHOLD, parsePesoInputToCentavos } from "@/lib/wallet-logic";
 import { triggerHaptic } from "@/lib/haptics";
 import { useWalletStore } from "@/components/WalletStore";
+import { findRecipient } from "@/app/actions";
 import ContactAvatar from "@/components/ContactAvatar";
 import SlideToPay from "@/components/SlideToPay";
 import CelebratoryReceipt from "@/components/CelebratoryReceipt";
@@ -27,7 +28,63 @@ const WALLET_SWATCH: Record<Wallet["theme"], string> = {
 
 type Props = { initialContactId: string; initialAmount: number };
 
-export default function SendForm({ initialContactId, initialAmount }: Props) {
+export default function SendForm(props: Props) {
+  const { contacts, wallets } = useWalletStore();
+  if (!wallets.length) {
+    return <p className="mx-auto max-w-md py-20 text-center text-sm text-muted">You have no active wallet to send from.</p>;
+  }
+  if (!contacts.length) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col gap-4 py-16">
+        <h1 className="num text-xl font-semibold">Send money</h1>
+        <p className="text-sm text-muted">Find who you&apos;re paying by their Midas email.</p>
+        <FindByEmail />
+      </div>
+    );
+  }
+  return <SendFormInner {...props} />;
+}
+
+/** Looks up an active Midas customer by email (lookup_recipient) and adds them to the contacts. */
+function FindByEmail({ onFound }: { onFound?: (id: string) => void }) {
+  const { addContact } = useWalletStore();
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function find(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const r = await findRecipient(email);
+    setBusy(false);
+    if ("error" in r) return setError(r.error);
+    const initials = r.name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+    addContact({ id: r.walletId, name: r.name, handle: email.trim().toLowerCase(), initials, tone: "blue" });
+    onFound?.(r.walletId);
+    setEmail("");
+  }
+  return (
+    <form onSubmit={find} className="flex flex-col gap-1.5">
+      <div className="flex gap-2">
+        <label htmlFor="to-email" className="sr-only">Find by email</label>
+        <input
+          id="to-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Send to an email, e.g. juan@midas.test"
+          className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-panel-2 px-3 text-xs text-fg outline-none placeholder:text-dim focus:border-blue-soft"
+        />
+        <button type="submit" disabled={busy || !email} className="h-9 rounded-lg border border-line-2 px-3 text-xs font-medium text-muted transition hover:text-fg disabled:opacity-50">
+          {busy ? "Finding…" : "Find"}
+        </button>
+      </div>
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+    </form>
+  );
+}
+
+function SendFormInner({ initialContactId, initialAmount }: Props) {
   const { contacts, wallets, sendTransfer } = useWalletStore();
 
   const [raw, setRaw] = useState(initialAmount ? (initialAmount / 100).toFixed(initialAmount % 100 === 0 ? 0 : 2) : "");
@@ -182,6 +239,10 @@ export default function SendForm({ initialContactId, initialAmount }: Props) {
             </button>
           );
         })}
+      </div>
+
+      <div className="px-1.5">
+        <FindByEmail onFound={(id) => setContactId(id)} />
       </div>
 
       {/* Amount Display + Soft Available Balance + Quick-Amount Chips */}

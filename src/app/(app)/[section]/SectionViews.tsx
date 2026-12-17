@@ -6,8 +6,8 @@ import CardCarousel from "@/components/CardCarousel";
 import SpendingRing from "@/components/SpendingRing";
 import SavingsGoalsPanel from "@/components/SavingsGoalsPanel";
 import TransactionList from "@/components/TransactionList";
-import { useWalletStore } from "@/components/WalletStore";
-import { currentUser, type Transaction } from "@/lib/mock-data";
+import { useMe, useWalletStore } from "@/components/WalletStore";
+import type { Transaction } from "@/lib/mock-data";
 import { cn } from "@/lib/format";
 import { filterTransactions } from "@/lib/wallet-logic";
 import { Check, Lock, Search, Shield } from "@/components/Icons";
@@ -24,6 +24,7 @@ const KIND_FILTERS: Array<{ value: Transaction["kind"] | "all"; label: string }>
 
 export default function SectionViews({ section }: { section: "wallets" | "activity" | "security" | "profile" }) {
   const { transactions } = useWalletStore();
+  const me = useMe();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<Transaction["kind"] | "all">("all");
@@ -199,11 +200,11 @@ export default function SectionViews({ section }: { section: "wallets" | "activi
       <section className="rounded-2xl border border-line bg-panel p-6">
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-line-2 bg-panel-2 text-lg font-semibold text-fg">
-            {currentUser.firstName[0]}
+            {me.firstName[0]}
           </div>
           <div>
-            <div className="num text-lg font-semibold">{currentUser.name}</div>
-            <div className="mono-num text-xs text-muted">andrea@midas.test · {currentUser.id}</div>
+            <div className="num text-lg font-semibold">{me.name}</div>
+            <div className="mono-num text-xs text-muted">{me.email} · user #{me.id}</div>
           </div>
         </div>
         <div className="mt-6 flex flex-col divide-y divide-line border-t border-line">
@@ -228,7 +229,7 @@ export default function SectionViews({ section }: { section: "wallets" | "activi
           </div>
           <div className="flex items-center justify-between py-4 text-sm">
             <span className="text-muted">Role</span>
-            <span className="capitalize text-fg">{currentUser.role}</span>
+            <span className="capitalize text-fg">{me.role}</span>
           </div>
         </div>
         <div className="mt-5 flex gap-2.5">

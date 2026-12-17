@@ -1,5 +1,8 @@
 /**
- * MOCK DATA — replace with real PostgreSQL queries later.
+ * Sample data and types. The customer and admin screens now load real data from
+ * PostgreSQL (src/lib/queries.ts); the values here remain for UI previews, tests, and the
+ * parts that are not in the database yet (savings goals, card settings, biller/merchant lists).
+ * Merchant and biller ids match the synthetic accounts made by db/migrations/013.
  *
  * Every type here mirrors a table (or view) you will create in the database.
  * Money is stored as integer centavos (₱1.00 = 100), never as floats:
@@ -178,15 +181,15 @@ export const wallets: Wallet[] = [
 ];
 
 export const transactions: Transaction[] = [
-  { id: "t_9001", kind: "sent", category: "food", counterparty: "Yardstick Coffee BGC", initials: "YC", walletName: "Main", amount: -34500, createdAt: "2026-11-29T19:42:00+08:00", status: "posted" },
+  { id: "t_9001", kind: "sent", category: "food", counterparty: "Kapeng Barako Cafe", initials: "KB", walletName: "Main", amount: -34500, createdAt: "2026-11-29T19:42:00+08:00", status: "posted" },
   { id: "t_9000", kind: "cash_in", category: "income", counterparty: "Cash in at Cashier 03", initials: "C3", walletName: "Main", amount: 500000, createdAt: "2026-11-29T14:10:00+08:00", status: "posted" },
-  { id: "t_8996", kind: "sent", category: "transport", counterparty: "GrabCar · Makati CBD", initials: "GC", walletName: "Main", amount: -28500, createdAt: "2026-11-29T09:15:00+08:00", status: "posted" },
+  { id: "t_8996", kind: "sent", category: "transport", counterparty: "Sakay Ride · Pala-o", initials: "SR", walletName: "Main", amount: -28500, createdAt: "2026-11-29T09:15:00+08:00", status: "posted" },
   { id: "t_8994", kind: "received", category: "income", counterparty: "Mia Reyes", initials: "MR", walletName: "Main", amount: 85000, createdAt: "2026-11-28T18:05:00+08:00", status: "posted" },
-  { id: "t_8992", kind: "bill", category: "bills", counterparty: "Meralco Electric", initials: "ME", walletName: "Main", amount: -248000, createdAt: "2026-11-28T11:20:00+08:00", status: "posted" },
+  { id: "t_8992", kind: "bill", category: "bills", counterparty: "Lanao Power and Light", initials: "LP", walletName: "Main", amount: -248000, createdAt: "2026-11-28T11:20:00+08:00", status: "posted" },
   { id: "t_8990", kind: "transfer", category: "transfer", counterparty: "Main → Savings Pocket", initials: "SP", walletName: "Savings Pocket", amount: 300000, createdAt: "2026-11-27T09:30:00+08:00", status: "posted" },
-  { id: "t_8985", kind: "sent", category: "shopping", counterparty: "Uniqlo High Street", initials: "UQ", walletName: "Main", amount: -169000, createdAt: "2026-11-26T17:45:00+08:00", status: "posted" },
+  { id: "t_8985", kind: "sent", category: "shopping", counterparty: "Tindahan ni Aling Nena", initials: "TN", walletName: "Main", amount: -169000, createdAt: "2026-11-26T17:45:00+08:00", status: "posted" },
   { id: "t_8981", kind: "sent", category: "transfer", counterparty: "Juan Dela Cruz", initials: "JD", walletName: "Main", amount: -120000, createdAt: "2026-11-26T12:15:00+08:00", status: "posted" },
-  { id: "t_8979", kind: "sent", category: "food", counterparty: "Wildflour Cafe", initials: "WF", walletName: "Main", amount: -112000, createdAt: "2026-11-25T20:10:00+08:00", status: "posted" },
+  { id: "t_8979", kind: "sent", category: "food", counterparty: "Bistro Iligan", initials: "BI", walletName: "Main", amount: -112000, createdAt: "2026-11-25T20:10:00+08:00", status: "posted" },
   { id: "t_8975", kind: "cash_out", category: "transfer", counterparty: "Cash out at Cashier 01", initials: "C1", walletName: "Main", amount: -200000, createdAt: "2026-11-25T16:40:00+08:00", status: "reversed" },
 ];
 
@@ -205,17 +208,17 @@ export const savingsGoals: SavingsGoal[] = [
 ];
 
 export const billers: Biller[] = [
-  { id: "biller_meralco", name: "Meralco Electric", category: "bills", accountMask: "CAN •••• 8821", suggestedAmount: 248000 },
-  { id: "biller_maynilad", name: "Maynilad Water", category: "bills", accountMask: "ACCT •••• 1044", suggestedAmount: 64000 },
-  { id: "biller_globe", name: "Globe GFiber", category: "bills", accountMask: "LINE •••• 5590", suggestedAmount: 169900 },
-  { id: "biller_converge", name: "Converge ICT", category: "bills", accountMask: "SUB •••• 3172", suggestedAmount: 150000 },
+  { id: "biller_power", name: "Lanao Power and Light", category: "bills", accountMask: "CAN •••• 8821", suggestedAmount: 248000 },
+  { id: "biller_water", name: "Iligan City Water District", category: "bills", accountMask: "ACCT •••• 1044", suggestedAmount: 64000 },
+  { id: "biller_fiber", name: "Tala Fiber Internet", category: "bills", accountMask: "LINE •••• 5590", suggestedAmount: 169900 },
+  { id: "biller_cable", name: "Bayanihan Broadband", category: "bills", accountMask: "SUB •••• 3172", suggestedAmount: 150000 },
 ];
 
 export const qrMerchants: QrMerchant[] = [
-  { id: "qr_yardstick", name: "Yardstick Coffee BGC", category: "food", location: "High Street South", amount: 24500, code: "QRPH-YSC-8821" },
-  { id: "qr_mercury", name: "Mercury Drug Store", category: "shopping", location: "Ayala Ave Branch", amount: 68000, code: "QRPH-MDS-3019" },
-  { id: "qr_grab", name: "GrabCar Express Pay", category: "transport", location: "Metro Manila", amount: 31500, code: "QRPH-GRB-4412" },
-  { id: "qr_bistro", name: "The Bistro Group", category: "food", location: "Greenbelt 3", amount: 145000, code: "QRPH-BST-9010" },
+  { id: "qr_kapeng", name: "Kapeng Barako Cafe", category: "food", location: "Quezon Ave, Iligan", amount: 24500, code: "QRPH-KBC-8821" },
+  { id: "qr_botika", name: "Botika ng Bayan Pharmacy", category: "shopping", location: "Tibanga Branch", amount: 68000, code: "QRPH-BNB-3019" },
+  { id: "qr_sakay", name: "Sakay Ride Express Pay", category: "transport", location: "Iligan City", amount: 31500, code: "QRPH-SRE-4412" },
+  { id: "qr_bistro", name: "Bistro Iligan", category: "food", location: "Pala-o", amount: 145000, code: "QRPH-BIL-9010" },
 ];
 
 /** Outflow per day this week (centavos), Mon..Sun */

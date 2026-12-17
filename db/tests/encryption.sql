@@ -50,7 +50,7 @@ SELECT set_config('app.user_id', :'admin', true) \g /dev/null
 SELECT reveal_mobile(:andrea, 'Customer called support to verify identity', current_setting('midas.data_key')) AS revealed;
 DO $$
 BEGIN
-  PERFORM reveal_mobile((SELECT id FROM users WHERE email = 'andrea@midas.test'), 'Testing with a wrong key', 'this-is-the-wrong-key-0123456789abcdef');
+  PERFORM reveal_mobile((SELECT id FROM users WHERE email = 'andrea@midas.test'), 'Testing with a wrong key', 'this-is-the-wrong-key-0123456789abcdef');  -- pragma: allowlist secret (deliberately wrong test key)
   RAISE NOTICE 'FAIL  wrong key returned data';
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'PASS  wrong key cannot decrypt: %', SQLERRM;

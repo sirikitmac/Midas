@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { DM_Sans, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import Splash from "@/components/Splash";
-import { WalletProvider } from "@/components/WalletStore";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -43,7 +42,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="min-h-screen bg-ink text-fg antialiased" suppressHydrationWarning>
         <Splash />
-        <WalletProvider>{children}</WalletProvider>
+        {children}
       </body>
     </html>
   );
