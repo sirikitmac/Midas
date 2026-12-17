@@ -181,7 +181,7 @@ src/
 |---|---|
 | Sirikit M. Macarambon | |
 | Jausten Borromeo | |
-| Juhyrah | |
+| Juhyrah Surigao | |
 
 ---
 
