@@ -47,3 +47,11 @@ SELECT count(*) AS unbalanced_transactions
 SELECT count(*) FILTER (WHERE status = 'locked') AS locked_users,
        count(*) FILTER (WHERE failed_logins > 0) AS users_with_failed_logins
   FROM users;
+
+\echo '== Scheduled jobs (pg_cron) and their last run =='
+SELECT jobname, schedule, last_status, last_run FROM maintenance_status;
+
+\echo '== Latest integrity check and audit chain check =='
+SELECT checked_at, ok, unbalanced_transactions, negative_customer_wallets, ledger_total
+  FROM integrity_checks ORDER BY id DESC LIMIT 1;
+SELECT checked_at, ok, rows_checked, problem FROM audit_verifications ORDER BY id DESC LIMIT 1;
