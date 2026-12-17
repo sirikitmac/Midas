@@ -214,7 +214,7 @@ Where everything is:
 | App settings | `.env.local` (made by `run-evidence.ps1`) |
 | App | `npm run dev` → http://localhost:3000 |
 | Demo accounts | `andrea@`, `juan@`, `mia@` (customer), `carla@` (cashier), `admin@` `midas.test`, password `Midas-Demo-2026` |
-| pgAdmin | Host 127.0.0.1, port 15432, db `midas`, user `postgres`, password = `POSTGRES_PASSWORD` in `db\.env`, SSL `verify-full`, root cert `db\certs\ca.crt` |
+| pgAdmin | Host 127.0.0.1, port 15432, db `midas`, user `postgres`, for the password, use the POSTGRES_PASSWORD line in `db\.env`, SSL `verify-full`, root cert `db\certs\ca.crt` |
 
 Daily start: open Docker Desktop (midas-db starts by itself), then in the project folder `npm run dev`.
 
