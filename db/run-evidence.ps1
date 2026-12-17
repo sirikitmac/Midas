@@ -133,6 +133,28 @@ Save-Evidence 'restore-drill'       'bash /scripts/restore-drill.sh'            
 Save-Evidence 'restore-drill-pitr'  'bash /scripts/restore-drill.sh --pitr'           'PITR:'
 Save-Evidence 'healthcheck'         'psql -X -d midas -f /scripts/healthcheck.sql'    ''
 
+# --- 6. App settings ----------------------------------------------------------------
+Step 'App settings (.env.local)'
+$appEnv = Join-Path $PSScriptRoot '..\.env.local'
+if (Test-Path $appEnv) {
+  Write-Host '   .env.local already exists (left unchanged)'
+} else {
+  $vals = @{}
+  foreach ($l in [IO.File]::ReadAllLines($envPath)) { if ($l -match '^([A-Z_]+)=(.*)$') { $vals[$Matches[1]] = $Matches[2] } }
+  $port = if ($vals['DB_PORT']) { $vals['DB_PORT'] } else { '5432' }
+  $ca = (Resolve-Path (Join-Path $PSScriptRoot 'certs\ca.crt')).Path
+  $app = @(
+    '# Made by db/run-evidence.ps1 from db/.env. Gitignored.',
+    'PG_HOST=127.0.0.1', "PG_PORT=$port", 'PG_DATABASE=midas', "PG_CA_FILE=$ca",
+    "PG_CUSTOMER_PASSWORD=$($vals['MIDAS_CUSTOMER_APP_PASSWORD'])",
+    "PG_CASHIER_PASSWORD=$($vals['MIDAS_CASHIER_APP_PASSWORD'])",
+    "PG_ADMIN_PASSWORD=$($vals['MIDAS_ADMIN_APP_PASSWORD'])",
+    "SESSION_SECRET=$(New-Hex 32)"
+  )
+  [IO.File]::WriteAllLines($appEnv, [string[]]$app, [Text.UTF8Encoding]::new($false))
+  Write-Host '   Created .env.local for the app. Start it with: cd ..; npm install; npm run dev'
+}
+
 Step 'Done'
 if ($script:problems.Count -gt 0) {
   Write-Host "Look at: $($script:problems -join ', ') (files in docs\evidence)" -ForegroundColor Yellow
