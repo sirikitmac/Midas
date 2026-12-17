@@ -18,9 +18,9 @@ import { Pool, type PoolClient } from "pg";
 export type DbRole = "customer" | "cashier" | "admin";
 
 const LOGINS: Record<DbRole, { user: string; passwordEnv: string }> = {
-  customer: { user: "midas_customer_app", passwordEnv: "PG_CUSTOMER_PASSWORD" },
-  cashier: { user: "midas_cashier_app", passwordEnv: "PG_CASHIER_PASSWORD" },
-  admin: { user: "midas_admin_app", passwordEnv: "PG_ADMIN_PASSWORD" },
+  customer: { user: "midas_customer_app", passwordEnv: "PG_CUSTOMER_PASSWORD" },  // pragma: allowlist secret (env var name)
+  cashier: { user: "midas_cashier_app", passwordEnv: "PG_CASHIER_PASSWORD" },  // pragma: allowlist secret (env var name)
+  admin: { user: "midas_admin_app", passwordEnv: "PG_ADMIN_PASSWORD" },  // pragma: allowlist secret (env var name)
 };
 
 function required(name: string) {
