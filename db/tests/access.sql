@@ -73,6 +73,9 @@ SELECT pg_temp.allowed('read own balances', 'SELECT * FROM wallet_balances');
 SELECT pg_temp.allowed('send money with transfer()',
   format('SELECT transfer(%s, %s, 5000, %L)', current_setting('test.andrea_main'),
          current_setting('test.juan_main'), 'access-test-transfer-1'));
+-- Fires the double-entry check now, as the customer, instead of at COMMIT.
+SELECT pg_temp.allowed('transfer commits (balance check sees both sides under RLS)',
+  'SET CONSTRAINTS ALL IMMEDIATE');
 SELECT pg_temp.denied('read password hashes', 'SELECT password_hash FROM users');
 SELECT pg_temp.denied('edit a balance directly', 'UPDATE wallets SET status = ''frozen''');
 SELECT pg_temp.denied('insert ledger entries directly',
