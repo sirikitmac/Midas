@@ -40,6 +40,7 @@ SELECT name, setting, unit, source FROM pg_settings WHERE source = 'configuratio
 | | `log_statement` | none | ddl | Record every schema change. |
 | | `log_min_duration_statement` | -1 (off) | 500ms | Slow-query log for tuning (criterion 8). |
 | | `log_lock_waits` | off | on | Logs lock waits, which shows up in the concurrency demo. |
+| | `log_parameter_max_length` | -1 (all) | 0 | Bind-parameter values are never written to the log; the app sends the column-encryption key as a parameter. |
 | | `pgaudit.log` | none | role, ddl | Logs privilege changes and schema changes for every session. |
 | | `pgaudit.log_relation` | off | on | One log line per table touched. |
 | | `pgaudit.role` | (empty) | midas_pgaudit | Object auditing: reads/changes of `users`, `wallets` and changes to `audit_log` are logged. |
