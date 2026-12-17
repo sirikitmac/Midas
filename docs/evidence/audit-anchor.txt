@@ -1,0 +1,6 @@
+# audit-anchor
+# 2026-12-17 18:42:24 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "bash /scripts/anchor-audit.sh && bash /scripts/anchor-audit.sh verify"
+
+Anchor saved to db/backups/audit-anchors.log: 2026-12-17T18:42:23+08 5027 3dd0838a58b9ada6be5db9a8606d1bd65eb7a506832be4ec2f0c28561dace846
+OK        anchor 2026-12-17T18:42:23+08  row 5027  3dd0838a58b9ada6...

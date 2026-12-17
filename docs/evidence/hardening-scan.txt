@@ -1,0 +1,37 @@
+# hardening-scan
+# 2026-12-17 18:42:22 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "psql -X -d midas -f /tests/hardening.sql"
+
+ result | id  |    area    |                                     title                                      |                                                   detail                                                   
+--------+-----+------------+--------------------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------
+ PASS   | 1.1 | Network    | TLS is on                                                                      | ssl = on
+ PASS   | 1.2 | Network    | Old TLS versions refused                                                       | ssl_min_protocol_version = TLSv1.2
+ PASS   | 1.3 | Network    | Network logins need TLS (no plain "host" line that accepts)                    | 2 hostssl lines; plain host lines all reject
+ PASS   | 1.4 | Network    | No trust / password / md5 authentication                                       | methods in use: peer, reject, scram-sha-256
+ WARN   | 1.5 | Network    | Superuser cannot log in over the network                                       | accepted risk: postgres may log in over TLS for pgAdmin; the port is published on 127.0.0.1/Tailscale only
+ PASS   | 2.1 | Roles      | Passwords hashed with SCRAM-SHA-256                                            | 5 SCRAM passwords, 0 MD5
+ PASS   | 2.2 | Roles      | Only one superuser (postgres)                                                  | superusers: postgres
+ PASS   | 2.3 | Roles      | App logins have no extra powers (CREATEDB, CREATEROLE, BYPASSRLS, REPLICATION) | midas_admin_app, midas_auditor_user, midas_cashier_app, midas_customer_app
+ PASS   | 2.4 | Roles      | App logins expire and have connection limits                                   | valid until 2027-06-30
+ PASS   | 2.5 | Roles      | The object owner cannot log in                                                 | midas_owner is NOLOGIN
+ PASS   | 2.6 | Roles      | App logins own nothing (they can't ALTER or DROP)                              | 44 objects owned by midas_owner
+ PASS   | 3.1 | Privileges | PUBLIC cannot create in or use the public schema                               | REVOKE ALL ON SCHEMA public FROM PUBLIC
+ PASS   | 3.2 | Privileges | PUBLIC has no rights on any table                                              | checked every table and view in public
+ PASS   | 3.3 | Privileges | PUBLIC cannot run any SECURITY DEFINER function                                | 21 definer functions checked
+ PASS   | 3.4 | Privileges | Every SECURITY DEFINER function pins search_path                               | prevents search_path hijacking of privileged functions
+ PASS   | 3.5 | Privileges | Row-level security on every table with customer data                           | users, wallets, transactions, ledger_entries
+ PASS   | 3.6 | Privileges | No app role can read password hashes or ciphertext                             | column privileges on users.password_hash and users.mobile_enc
+ PASS   | 4.1 | Data       | Data checksums on (detect disk corruption)                                     | initdb --data-checksums
+ PASS   | 4.2 | Data       | No mobile number stored in plain text                                          | 5011 encrypted with pgcrypto (AES-256)
+ PASS   | 4.3 | Data       | Ledger and audit log are append-only                                           | UPDATE/DELETE/TRUNCATE triggers enabled
+ PASS   | 4.4 | Data       | WAL archiving on and not failing                                               | 44 archived, 0 failed
+ PASS   | 5.1 | Logging    | Logins, logouts and schema changes logged                                      | log_connections, log_disconnections, log_statement = ddl
+ PASS   | 5.2 | Logging    | pgaudit loaded with role and DDL logging                                       | pgaudit.log = role, ddl, pgaudit.role = midas_pgaudit
+ PASS   | 5.3 | Logging    | Bind parameters (e.g. the encryption key) never logged                         | log_parameter_max_length = 0
+ PASS   | 5.4 | Logging    | Tamper-evident audit chain intact                                              | 5027 audit rows verified
+ PASS   | 5.5 | Limits     | Statement and idle-transaction timeouts set                                    | statement_timeout = 1min, idle_in_transaction_session_timeout = 5min
+
+ passed | warnings | failed 
+--------+----------+--------
+     25 |        1 |      0
+

@@ -1,0 +1,41 @@
+# tests-sqli
+# 2026-12-17 18:42:23 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "psql -X -d midas -f /tests/sqli.sql"
+
+
+== Login lookup get_login(email): every payload must match 0 accounts ==
+     label     | accounts_matched | result 
+---------------+------------------+--------
+ always-true   |                0 | PASS
+ comment-out   |                0 | PASS
+ stacked query |                0 | PASS
+ union select  |                0 | PASS
+ wildcard      |                0 | PASS
+ sleep (blind) |                0 | PASS
+
+
+== Recipient search lookup_recipient(email): every payload must match 0 wallets ==
+     label     | wallets_matched | result 
+---------------+-----------------+--------
+ always-true   |               0 | PASS
+ comment-out   |               0 | PASS
+ stacked query |               0 | PASS
+ union select  |               0 | PASS
+ wildcard      |               0 | PASS
+ sleep (blind) |               0 | PASS
+
+
+== Transfer note: a payload is stored as text, not run ==
+       stored_note        | result 
+--------------------------+--------
+ '); DROP TABLE users; -- | PASS
+
+
+== Idempotency key: a payload is just a (rejected or stored) string ==
+psql:/tests/sqli.sql:61: NOTICE:  PASS  payload rejected as bad input, not executed: Wallet not found
+
+== Afterwards: every table is still there and nothing was deleted ==
+ tables_intact | users_unchanged | result 
+---------------+-----------------+--------
+ t             | t               | PASS
+

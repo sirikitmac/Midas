@@ -1,0 +1,86 @@
+# perf
+# 2026-12-17 18:42:25 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "psql -X -d midas -f /tests/perf.sql"
+
+
+== Q1 wallet history, plan WITHOUT the index ==
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual rows=20 loops=1)
+   ->  Sort (actual rows=20 loops=1)
+         Sort Key: le.created_at DESC
+         Sort Method: top-N heapsort  Memory: 27kB
+         ->  Nested Loop (actual rows=105 loops=1)
+               ->  Seq Scan on ledger_entries le (actual rows=105 loops=1)
+                     Filter: ((hashed SubPlan 1) AND (wallet_id = 25))
+                     Rows Removed by Filter: 1009111
+                     SubPlan 1
+                       ->  Index Scan using wallets_user_name_key on wallets (actual rows=3 loops=1)
+                             Index Cond: (user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::bigint)
+               ->  Index Scan using transactions_pkey on transactions t (actual rows=1 loops=105)
+                     Index Cond: (id = le.transaction_id)
+                     Filter: (SubPlan 3)
+                     SubPlan 3
+                       ->  Nested Loop (actual rows=1 loops=105)
+                             Join Filter: (w.id = le_1.wallet_id)
+                             Rows Removed by Join Filter: 1
+                             ->  Index Scan using ledger_entries_transaction_id_idx on ledger_entries le_1 (actual rows=1 loops=105)
+                                   Index Cond: (transaction_id = t.id)
+                                   Filter: (hashed SubPlan 2)
+                                   Rows Removed by Filter: 0
+                                   SubPlan 2
+                                     ->  Index Scan using wallets_user_name_key on wallets wallets_1 (actual rows=3 loops=1)
+                                           Index Cond: (user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::bigint)
+                             ->  Index Scan using wallets_user_name_key on wallets w (actual rows=2 loops=105)
+                                   Index Cond: (user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::bigint)
+ Planning Time: 0.389 ms
+ Execution Time: 84.290 ms
+
+
+== Q1 wallet history, plan WITH the index ==
+                                                             QUERY PLAN                                                             
+------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual rows=20 loops=1)
+   ->  Nested Loop (actual rows=20 loops=1)
+         ->  Index Only Scan using ledger_entries_wallet_created_idx on ledger_entries le (actual rows=20 loops=1)
+               Index Cond: (wallet_id = 25)
+               Filter: (hashed SubPlan 1)
+               Heap Fetches: 0
+               SubPlan 1
+                 ->  Index Scan using wallets_user_name_key on wallets (actual rows=3 loops=1)
+                       Index Cond: (user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::bigint)
+         ->  Index Scan using transactions_pkey on transactions t (actual rows=1 loops=20)
+               Index Cond: (id = le.transaction_id)
+               Filter: (SubPlan 3)
+               SubPlan 3
+                 ->  Nested Loop (actual rows=1 loops=20)
+                       Join Filter: (le_1.wallet_id = w.id)
+                       Rows Removed by Join Filter: 1
+                       ->  Index Scan using ledger_entries_transaction_id_idx on ledger_entries le_1 (actual rows=1 loops=20)
+                             Index Cond: (transaction_id = t.id)
+                             Filter: (hashed SubPlan 2)
+                             Rows Removed by Filter: 1
+                             SubPlan 2
+                               ->  Index Scan using wallets_user_name_key on wallets wallets_1 (actual rows=3 loops=1)
+                                     Index Cond: (user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::bigint)
+                       ->  Index Scan using wallets_user_name_key on wallets w (actual rows=2 loops=20)
+                             Index Cond: (user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::bigint)
+ Planning Time: 0.475 ms
+ Execution Time: 0.268 ms
+
+
+== Summary: median of 5 runs, milliseconds ==
+              query               | before_ms | after_ms | faster  |            before_path            |                                after_path                                 
+----------------------------------+-----------+----------+---------+-----------------------------------+---------------------------------------------------------------------------
+ Q1 wallet history (customer)     |     59.55 |     0.19 | 313.4x  | Seq Scan on ledger_entries        | Index Only Scan using ledger_entries_wallet_created_idx on ledger_entries
+ Q2 my wallet balances (customer) |     69.22 |     0.61 | 113.5x  | Seq Scan on ledger_entries        | Index Only Scan using ledger_entries_wallet_created_idx on ledger_entries
+ Q3 daily volume, 30 days (admin) |     39.32 |    47.94 | 0.8x    | Parallel Seq Scan on transactions | Index Only Scan using transactions_created_idx on transactions
+ Q3 from the summary table        |     39.32 |     0.01 | 3932.0x | Parallel Seq Scan on transactions | Seq Scan on daily_transaction_volume
+
+
+== Index sizes (the cost of the speed-up) ==
+               index               | size  
+-----------------------------------+-------
+ ledger_entries_wallet_created_idx | 63 MB
+ transactions_created_idx          | 26 MB
+

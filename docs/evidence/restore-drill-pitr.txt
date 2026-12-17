@@ -1,0 +1,42 @@
+# restore-drill-pitr
+# 2026-12-17 18:43:05 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "bash /scripts/restore-drill.sh --pitr"
+
+== Restore drill: base-20261217-104233.tar.gz.enc ==
+   label=midas-20261217-104233
+   created=2026-12-17T10:42:44+00:00
+   start_lsn=0/2E000028
+   start_wal=00000001000000000000002E
+   bytes=78808688
+
+PITR target T = 2026-12-17 18:42:57.301271+08
+   transactions at T: 504692;  after 3 test transfers: 504695
+
+[1/4] Checking the backup's SHA-256 checksum
+      checksum OK
+[2/4] Decrypting and unpacking
+[3/4] Replaying archived WAL up to T
+      3 WAL files replayed; the copy is open
+[4/4] Comparing the restored copy with the live database
+
+                                     live     restored
+      users                          5014         5014
+      wallets                        9609         9609
+      transactions                 504695       504692
+      ledger entries              1009390      1009384
+      ledger total (must 0)             0            0
+      audit log rows                 5330         5321
+      restored audit chain: intact (5321 rows);  unbalanced transactions: 0
+      PITR: restored copy has 504692 transactions = the count at T (the 3 later transfers are not in it)
+
+== Timing (RTO target: 30 min) ==
+   decrypt + unpack:   2.0 s
+   WAL replay + open:  1.8 s
+   verification:       0.6 s
+   TOTAL restore time: 4.5 s
+
+== Data-loss window (RPO target: 15 min) ==
+   archive_timeout = 5min;  last WAL archived 18:42:58;  failed archives: 0
+   Worst case, a disk failure loses the last archive_timeout (5 min) of changes.
+
+RESULT: PASS

@@ -1,0 +1,70 @@
+# audit-tamper-demo
+# 2026-12-17 18:42:23 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "psql -X -d midas -f /tests/audit_tamper.sql"
+
+
+== 1. Normal activity, done through the app roles ==
+   Andrea sends PHP 250 to Juan; cashier Carla records a PHP 1,000 cash-in; the admin locks an account.
+ transfer_tx 
+-------------
+      504616
+
+ cash_in_tx 
+------------
+     504617
+
+
+== 2. What the audit log recorded (newest hashes shortened) ==
+  id  | action |   table_name   | row_id  | by_user | detail  |  prev_hash  |  row_hash   
+------+--------+----------------+---------+---------+---------+-------------+-------------
+ 5053 | INSERT | transactions   |  504616 |      10 | posted  | 3dd0838a58… | a93989f7ee…
+ 5054 | INSERT | ledger_entries | 1009232 |      10 | -25000  | a93989f7ee… | 652f989a18…
+ 5055 | INSERT | ledger_entries | 1009233 |      10 | 25000   | 652f989a18… | 611c63890d…
+ 5056 | INSERT | transactions   |  504617 |      13 | posted  | 611c63890d… | 294947857a…
+ 5057 | INSERT | ledger_entries | 1009234 |      13 | 100000  | 294947857a… | 04a35ccc83…
+ 5058 | INSERT | ledger_entries | 1009235 |      13 | -100000 | 04a35ccc83… | 86e726f798…
+ 5059 | UPDATE | users          |      15 |      14 | locked  | 86e726f798… | 2384cb6632…
+
+
+== 3. Verify the chain (expect ok = t) and take an anchor ==
+ rows_checked | ok | broken_at_id | problem 
+--------------+----+--------------+---------
+         5034 | t  |              | 
+
+ anchored_row |   anchored_hash   
+--------------+-------------------
+         5059 | 2384cb6632033a35…
+
+
+== 4. Attack 1: edit the log directly (as postgres, the superuser) ==
+psql:/tests/audit_tamper.sql:73: NOTICE:  BLOCKED: audit_log is append-only (UPDATE blocked)
+
+== 5. Attack 2: switch the protection off, then edit the amount ==
+   The log now claims:
+  id  |   table_name   | amount_in_log 
+------+----------------+---------------
+ 5054 | ledger_entries | -250
+
+   Verify:
+ rows_checked | ok | broken_at_id |                            problem                            
+--------------+----+--------------+---------------------------------------------------------------
+         5029 | f  |         5054 | row 5054: contents do not match its hash (the row was edited)
+
+
+== 6. Attack 3: also recompute every hash after the edit so the chain looks valid ==
+   Every row now matches its own hash and the one before it. Verify:
+ rows_checked | ok | broken_at_id |                                                   problem                                                   
+--------------+----+--------------+-------------------------------------------------------------------------------------------------------------
+         5037 | f  |         5059 | anchor 1 (taken 2026-12-17 18:42:23.391728+08) no longer matches row 5059 (history before it was rewritten)
+
+   The anchor taken in step 3 no longer matches, so the rewrite is caught.
+   (If the insider also edited audit_anchors, the copy exported outside the
+    database by anchor-audit.sh still catches it with verify_audit_anchor().)
+
+== 7. pgaudit wrote the tampering to the server log, which ROLLBACK cannot undo ==
+ trigger_switched_off | audit_log_writes_logged 
+----------------------+-------------------------
+                    1 |                      11
+
+
+Rolled back: the demo left the database unchanged.

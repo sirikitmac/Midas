@@ -1,0 +1,36 @@
+# concurrency
+# 2026-12-17 18:42:33 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "bash /tests/concurrency.sh"
+
+== Demo 1: double spending. Two transfers from the same wallet at the same moment ==
+   Andrea's wallet has PHP 45,730.58. Two sessions each try to send PHP 32,011.40 (70%).
+   Session A locks the wallet and takes 3 s to finish; session B starts 1 s later.
+   10:42:27.364  session B: starts, waits for A's lock on the wallet row...
+   10:42:29.404  session B: REJECTED  (ERROR:  Insufficient balance: 1371918 centavos available, 3201140 requested)
+   10:42:29.401  session A: OK, transaction 504619
+   Balance now PHP 13,719.18: only ONE transfer went through, never negative.
+   Why: transfer() locks the wallet row (SELECT ... FOR UPDATE) before reading the
+   balance, so B reads the balance only after A has committed.
+
+== Demo 2: opposite transfers at the same time (deadlock risk) ==
+   Andrea -> Juan and Juan -> Andrea, both started together, 20 times.
+   40 of 40 transfers posted, 0 deadlocks.
+   Why: transfer() always locks the two wallets in id order. Two sessions can never
+   each hold one lock while waiting for the other's.
+
+== Demo 3: the same request sent twice at once (double-click / network retry) ==
+   10:42:32.263  click 1: OK, transaction 504660
+   10:42:32.264  click 2: OK, transaction 504660
+   Transactions posted with that key: 1. Both clicks get the same transaction back;
+   the customer is charged once (fixed in migration 011: the key is re-checked after locking).
+
+== Demo 4: why Midas doesn't store balances (the lost update) ==
+   A naive design keeps a 'balance' column and does: read balance, add, write back.
+   Start PHP 1,000.00, two deposits of PHP 500.00 at once -> PHP 1,500.00  (should be PHP 2,000.00)
+   One deposit vanished: both sessions read 1,000 before either wrote.
+   Midas never does this: balances are sums of append-only ledger rows, and every
+   money function locks the wallet row first. Demo 1 is the same race, handled.
+
+== Clean-up: reversing the demo transfers ==
+   42 demo transfers reversed (history kept, balances restored)
+   Andrea's wallet: PHP 45,730.58 (started at PHP 45,730.58)

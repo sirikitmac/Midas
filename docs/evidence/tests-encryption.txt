@@ -1,0 +1,44 @@
+# tests-encryption
+# 2026-12-17 18:42:23 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "psql -X -d midas -f /tests/encryption.sql"
+
+
+== 1. In transit: this session and the server TLS settings ==
+ server_ssl | min_tls 
+------------+---------
+ on         | TLSv1.2
+
+   (Network clients get TLS 1.2+; non-TLS logins are rejected by pg_hba.conf.
+    Check a live pgAdmin/app connection with: SELECT * FROM pg_stat_ssl;)
+
+== 2. At rest: what is actually stored for a mobile number ==
+ last4_saved 
+-------------
+ 4821
+
+       email       | mobile_last4 |                 stored_bytes_hex                  | stored_length 
+-------------------+--------------+---------------------------------------------------+---------------
+ andrea@midas.test | 4821         | c30d040903024d8f75a4deab7aaa67d23c0105952c1effac… |            77
+
+
+== 3. Who can read it ==
+psql:/tests/encryption.sql:44: NOTICE:  PASS  no app role can even select mobile_enc: permission denied for table users
+   Admin reveals the number with a reason (logged):
+  revealed   
+-------------
+ 09171234821
+
+psql:/tests/encryption.sql:57: NOTICE:  PASS  wrong key cannot decrypt: Wrong key or corrupt data
+
+== 4. The reveal is in the tamper-evident audit log ==
+  id  | table_name  | by_admin |                   reason                   |   row_hash    
+------+-------------+----------+--------------------------------------------+---------------
+ 5051 | pii_reveals |       14 | Customer called support to verify identity | 5f2050c86e3f…
+
+
+== 5. Passwords: one-way bcrypt hashes, never reversible ==
+       email       | algorithm_and_cost | hash_length 
+-------------------+--------------------+-------------
+ andrea@midas.test | $2a$10$            |          60
+ admin@midas.test  | $2a$10$            |          60
+

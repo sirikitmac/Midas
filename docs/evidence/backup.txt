@@ -1,0 +1,12 @@
+# backup
+# 2026-12-17 18:42:49 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "bash /scripts/backup.sh"
+
+[10:42:33] Base backup -> base-20261217-104233.tar.gz.enc
+[10:42:44] Logical dump -> midas-20261217-104233.dump.enc
+
+Backup finished in 16s
+  base-20261217-104233.tar.gz.enc          76M
+  midas-20261217-104233.dump.enc           31M
+  WAL archive: 2 segments, oldest needed: 00000001000000000000002E
+  Kept: 1 base backups, 1 dumps

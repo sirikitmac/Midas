@@ -1,7 +1,11 @@
+# healthcheck
+# 2026-12-17 18:43:06 +08:00 on KODEE_BB
+# docker exec -u postgres midas-db bash -c "psql -X -d midas -f /scripts/healthcheck.sql"
+
 == Server ==
                                                    postgres_version                                                   |          started_at           |     uptime      
 ----------------------------------------------------------------------------------------------------------------------+-------------------------------+-----------------
- PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit | 2026-12-12 18:44:53.773175+08 | 00:01:47.094255
+ PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit | 2026-12-17 18:42:08.483235+08 | 00:00:57.216657
 
 == TLS and checksums ==
  ssl_enabled | min_tls | data_checksums 
@@ -20,21 +24,29 @@
 == Size ==
  database_size 
 ---------------
- 197 MB
+ 294 MB
 
-   table_name    | live_rows | dead_rows | last_autovacuum | last_vacuum |         last_analyze          | last_autoanalyze 
------------------+-----------+-----------+-----------------+-------------+-------------------------------+------------------
- ledger_entries  |   1008862 |        12 |                 |             | 2026-12-12 18:46:15.972626+08 | 
- transactions    |    504431 |         7 |                 |             | 2026-12-12 18:46:15.906092+08 | 
- wallets         |      9432 |         0 |                 |             | 2026-12-12 18:46:16.016719+08 | 
- users           |      5006 |         2 |                 |             | 2026-12-12 18:46:16.007192+08 | 
- job             |         0 |         0 |                 |             | 2026-12-12 18:46:15.852808+08 | 
- job_run_details |         0 |         0 |                 |             | 2026-12-12 18:46:15.852633+08 | 
+        table_name        | live_rows | dead_rows |        last_autovacuum        |          last_vacuum          |         last_analyze          |       last_autoanalyze        
+--------------------------+-----------+-----------+-------------------------------+-------------------------------+-------------------------------+-------------------------------
+ ledger_entries           |   1009390 |        20 | 2026-12-17 18:41:30.20906+08  | 2026-12-17 18:42:24.319726+08 | 2026-12-17 18:42:24.409447+08 | 
+ transactions             |    504695 |        39 | 2026-12-17 18:41:30.427716+08 | 2026-12-17 18:42:24.428251+08 | 2026-12-17 18:42:24.54275+08  | 
+ wallets                  |      9609 |         0 | 2026-12-17 18:41:30.434352+08 | 2026-12-17 18:42:24.545411+08 | 2026-12-17 18:42:24.572406+08 | 
+ audit_log                |      5330 |         0 | 2026-12-17 18:42:28.551896+08 |                               | 2026-12-17 18:41:06.775429+08 | 2026-12-17 18:42:28.594403+08
+ users                    |      5014 |         0 | 2026-12-17 18:42:28.605081+08 |                               | 2026-12-17 18:41:06.819688+08 | 2026-12-17 18:42:28.64689+08
+ schema_migrations        |        13 |         0 |                               |                               | 2026-12-17 18:41:06.963379+08 | 
+ job                      |         6 |         0 |                               |                               | 2026-12-17 18:41:06.154438+08 | 
+ audit_anchors            |         1 |         1 |                               |                               | 2026-12-17 18:41:06.762931+08 | 
+ audit_head               |         1 |        39 | 2026-12-17 18:42:28.529405+08 |                               | 2026-12-17 18:41:06.746548+08 | 2026-12-17 18:42:28.534145+08
+ audit_verifications      |         0 |         0 |                               |                               | 2026-12-17 18:41:06.763197+08 | 
+ integrity_checks         |         0 |         0 |                               |                               | 2026-12-17 18:41:06.776293+08 | 
+ pii_reveals              |         0 |         2 |                               |                               | 2026-12-17 18:41:06.778824+08 | 
+ daily_transaction_volume |         0 |         0 |                               |                               | 2026-12-17 18:41:06.778454+08 | 
+ job_run_details          |         0 |         0 |                               |                               | 2026-12-17 18:41:06.152719+08 | 
 
 == WAL archiving (log-based backups) ==
  archived_count |    last_archived_wal     |      last_archived_time       | failed_count | last_failed_wal | last_failed_time 
 ----------------+--------------------------+-------------------------------+--------------+-----------------+------------------
-             24 | 000000010000000000000019 | 2026-12-12 18:46:14.513155+08 |            0 |                 | 
+             49 | 000000010000000000000030 | 2026-12-17 18:42:58.862037+08 |            0 |                 | 
 
 == Ledger integrity: every transaction balances (expect 0) ==
  unbalanced_transactions 
@@ -45,4 +57,21 @@
  locked_users | users_with_failed_logins 
 --------------+--------------------------
             0 |                        0
+
+== Scheduled jobs (pg_cron) and their last run ==
+          jobname           |   schedule   | last_status | last_run 
+----------------------------+--------------+-------------+----------
+ midas-audit-anchor         | 0 * * * *    |             | 
+ midas-audit-verify         | 5 * * * *    |             | 
+ midas-nightly-integrity    | 0 3 * * *    |             | 
+ midas-nightly-vacuum       | 30 2 * * *   |             | 
+ midas-refresh-daily-volume | */15 * * * * |             | 
+ midas-weekly-cron-cleanup  | 30 3 * * 0   |             | 
+
+== Latest integrity check and audit chain check ==
+ checked_at | ok | unbalanced_transactions | negative_customer_wallets | ledger_total 
+------------+----+-------------------------+---------------------------+--------------
+
+ checked_at | ok | rows_checked | problem 
+------------+----+--------------+---------
 
