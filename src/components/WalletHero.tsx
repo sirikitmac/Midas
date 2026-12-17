@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { Wallet } from "@/lib/mock-data";
+import type { Wallet } from "@/lib/types";
 import { peso, cn } from "@/lib/format";
 import { ArrowDownLeft, ArrowUpRight, Contactless, Eye, EyeOff, Minus, Plus } from "./Icons";
 
@@ -88,7 +88,7 @@ export default function WalletHero({ wallets, compact = false }: Props) {
                 {/* Back */}
                 <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col gap-2.5 rounded-[22px] border border-[#2A2A31] bg-panel-2 px-5.5 py-5 text-[13px] shadow-[0_18px_40px_rgba(0,0,0,.55)]">
                   <div className="-mx-5.5 h-8 bg-[#0B0B0D]" />
-                  <Row label="Wallet ID" value={`MD-${w.last4}-0091`} mono />
+                  <Row label="Wallet ID" value={w.walletNo ?? `MD-${w.last4}`} mono />
                   <Row label="Opened" value={new Date(w.openedAt).toLocaleDateString("en-PH", { month: "short", year: "numeric" })} />
                   <Row label="Ledger" value="Verified" accent />
                 </div>

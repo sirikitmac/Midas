@@ -3,14 +3,9 @@ import { notFound } from "next/navigation";
 
 const SECTIONS: Record<string, string> = {
   wallets: "Wallets",
-  activity: "Activity",
   security: "Security",
   profile: "Profile",
 };
-
-export function generateStaticParams() {
-  return Object.keys(SECTIONS).map((section) => ({ section }));
-}
 
 /** Placeholder for screens not built yet, so the nav never hits a 404. */
 export default async function SectionPlaceholder({ params }: { params: Promise<{ section: string }> }) {

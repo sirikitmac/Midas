@@ -1,4 +1,4 @@
-import type { Transaction } from "@/lib/mock-data";
+import type { Transaction } from "@/lib/types";
 import { cn, shortTime, signedPeso } from "@/lib/format";
 
 const KIND_LABEL: Record<Transaction["kind"], string> = {

@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { login } from "@/app/actions";
 import Logo from "@/components/Logo";
 import { Eye, EyeOff, Lock } from "@/components/Icons";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -21,11 +20,13 @@ export default function LoginPage() {
     if (password.length < 8) return setError("Password must be at least 8 characters.");
 
     setLoading(true);
-    // TODO(db): POST /api/auth/login. The server checks the bcrypt/argon2 hash,
-    // logs LOGIN_SUCCESS / LOGIN_FAILED to audit_logs, sets an HTTP-only session
-    // cookie and returns the user's role. Mock: admin@... goes to the admin panel.
-    await new Promise((r) => setTimeout(r, 500));
-    router.push(email.toLowerCase().startsWith("admin@") ? "/admin" : "/dashboard");
+    // The server checks the bcrypt hash, records the attempt (5 failures lock the
+    // account), sets an HTTP-only session cookie and redirects by role.
+    const result = await login(email, password);
+    if (result?.error) {
+      setError(result.error);
+      setLoading(false);
+    }
   }
 
   return (
@@ -91,13 +92,6 @@ export default function LoginPage() {
               {loading ? "Signing in…" : "Sign in"}
             </button>
 
-            <button
-              type="button"
-              onClick={() => router.push("/dashboard")}
-              className="mx-auto h-9 rounded-full border border-line-2 px-4 text-[13px] font-medium text-muted transition hover:border-blue-soft hover:text-fg"
-            >
-              Sign in as guest
-            </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-muted">
@@ -108,8 +102,9 @@ export default function LoginPage() {
         <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-line bg-panel/60 px-4 py-3 text-xs leading-relaxed text-muted">
           <Lock size={14} className="mt-0.5 shrink-0 text-lime" />
           <span>
-            Demo: any email with an 8+ character password opens the customer app. Use an email starting with{" "}
-            <span className="text-fg">admin@</span> to open the admin dashboard.
+            Demo accounts (synthetic data), password <span className="num text-fg">Midas-Demo-2026</span>:{" "}
+            <span className="text-fg">andrea@midas.test</span> (customer), <span className="text-fg">carla@midas.test</span> (cashier),{" "}
+            <span className="text-fg">admin@midas.test</span> (admin). Five wrong passwords lock the account.
           </span>
         </div>
       </div>

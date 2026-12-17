@@ -1,16 +1,21 @@
-import Link from "next/link";
 import Logo from "@/components/Logo";
 import { Activity, Database, Home, Logout, Shield, Users } from "@/components/Icons";
+import { logout } from "@/app/actions";
+import { requireRole } from "@/lib/session";
 
 const NAV = [
   { href: "#overview", label: "Overview", icon: Home },
-  { href: "#integrity", label: "Ledger integrity", icon: Shield },
+  { href: "#integrity", label: "Audit integrity", icon: Shield },
   { href: "#audit", label: "Audit log", icon: Activity },
   { href: "#users", label: "Users & roles", icon: Users },
   { href: "#backups", label: "Backups", icon: Database },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export const dynamic = "force-dynamic";
+
+/** Admin shell. Admins only; everyone else is sent to their own home page. */
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const session = await requireRole("admin");
   return (
     <div className="flex min-h-screen">
       <nav aria-label="Admin" className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-7 border-r border-line px-5 py-7 lg:flex">
@@ -26,10 +31,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </a>
           ))}
         </div>
-        <Link href="/login" className="mt-auto flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-sm text-muted hover:bg-panel hover:text-fg">
-          <Logout size={18} />
-          Log out
-        </Link>
+        <form action={logout} className="mt-auto">
+          <button type="submit" className="flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-sm text-muted hover:bg-panel hover:text-fg">
+            <Logout size={18} />
+            Log out <span className="truncate text-dim">· {session.name.split(" ")[0]}</span>
+          </button>
+        </form>
       </nav>
       <main className="min-w-0 flex-1 px-5 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-8">{children}</main>
     </div>

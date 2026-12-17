@@ -3,8 +3,9 @@ import WalletHero from "@/components/WalletHero";
 import TransactionList from "@/components/TransactionList";
 import { Bell, Plus, Search } from "@/components/Icons";
 import { LogoMark } from "@/components/Logo";
-import { contacts, currentUser, transactions, wallets, weeklySpending } from "@/lib/mock-data";
 import { peso } from "@/lib/format";
+import { customerHome } from "@/lib/queries";
+import { requireRole } from "@/lib/session";
 
 const TONES = {
   blue: "bg-[#1E2A4A] text-blue-tint",
@@ -12,10 +13,14 @@ const TONES = {
   green: "bg-[#1F2E27] text-[#86EFAC]",
 } as const;
 
-export default function DashboardPage() {
-  // TODO(db): replace mock imports with queries scoped to the logged-in user.
+export default async function DashboardPage() {
+  const session = await requireRole("customer");
+  const { wallets, activity: transactions, contacts, week: weeklySpending } = await customerHome(session);
+  const firstName = session.name.split(" ")[0];
+  const hour = Number(new Date().toLocaleString("en-PH", { hour: "numeric", hour12: false, timeZone: "Asia/Manila" }));
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const weekTotal = weeklySpending.reduce((s, d) => s + d.amount, 0);
-  const maxDay = Math.max(...weeklySpending.map((d) => d.amount));
+  const maxDay = Math.max(1, ...weeklySpending.map((d) => d.amount));
   const today = new Date().toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Manila" });
 
   return (
@@ -28,7 +33,7 @@ export default function DashboardPage() {
           </span>
           <div>
             <div className="text-sm text-muted">{today}</div>
-            <h1 className="num mt-1 text-[26px] font-semibold sm:text-[30px]">Good evening, {currentUser.firstName}</h1>
+            <h1 className="num mt-1 text-[26px] font-semibold sm:text-[30px]">{greeting}, {firstName}</h1>
           </div>
         </div>
         <div className="flex items-center gap-2.5">
@@ -40,8 +45,8 @@ export default function DashboardPage() {
           <button type="button" aria-label="Notifications" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#1E1E24] bg-[#131316]">
             <Bell size={18} />
           </button>
-          <div aria-label={`${currentUser.name}'s profile`} role="img" className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-blue-soft to-[#6C4DFF] font-semibold">
-            {currentUser.firstName[0]}
+          <div aria-label={`${session.name}'s profile`} role="img" className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-blue-soft to-[#6C4DFF] font-semibold">
+            {firstName[0]}
           </div>
         </div>
       </header>
@@ -56,7 +61,11 @@ export default function DashboardPage() {
               <h2 className="num text-[19px] font-semibold">Recent activity</h2>
               <Link href="/activity" className="text-sm text-muted hover:text-fg">View all</Link>
             </div>
-            <TransactionList items={transactions.slice(0, 5)} />
+            {transactions.length ? (
+              <TransactionList items={transactions.slice(0, 5)} />
+            ) : (
+              <p className="py-6 text-center text-sm text-muted">No activity yet.</p>
+            )}
           </section>
         </div>
 
@@ -84,26 +93,30 @@ export default function DashboardPage() {
                 New
               </Link>
             </div>
-            <div className="rounded-[20px] bg-panel-2 p-4.5">
-              <div className="text-[13px] text-muted">Amount to {contacts[0].name.split(" ")[0]}</div>
-              <div className="num mt-1.5 text-4xl font-semibold">
-                ₱1,500<span className="text-dim">.00</span>
-              </div>
-              <div className="mt-2 text-[13px] text-muted">From Main Wallet · no fee</div>
-            </div>
-            <Link href={`/send?to=${contacts[0].id}&amount=150000`} className="flex h-13 items-center justify-center rounded-full bg-blue text-[15px] font-semibold text-white transition hover:bg-blue-soft">
-              Send ₱1,500
-            </Link>
+            {contacts[0] && (
+              <>
+                <div className="rounded-[20px] bg-panel-2 p-4.5">
+                  <div className="text-[13px] text-muted">Amount to {contacts[0].name.split(" ")[0]}</div>
+                  <div className="num mt-1.5 text-4xl font-semibold">
+                    ₱1,500<span className="text-dim">.00</span>
+                  </div>
+                  <div className="mt-2 text-[13px] text-muted">From {wallets[0]?.name ?? "your wallet"} · no fee</div>
+                </div>
+                <Link href={`/send?to=${contacts[0].id}&amount=150000`} className="flex h-13 items-center justify-center rounded-full bg-blue text-[15px] font-semibold text-white transition hover:bg-blue-soft">
+                  Send ₱1,500
+                </Link>
+              </>
+            )}
           </section>
 
           <section className="rounded-[28px] border border-line bg-panel p-6">
             <div className="flex items-baseline justify-between">
-              <h2 className="num text-[19px] font-semibold">This week</h2>
+              <h2 className="num text-[19px] font-semibold">Last 7 days</h2>
               <span className="num text-[15px] text-muted">{peso(weekTotal).text.replace(/\.\d+$/, "")} out</span>
             </div>
-            <div className="mt-5 flex h-32 items-end gap-2.5" role="img" aria-label="Spending per day this week">
+            <div className="mt-5 flex h-32 items-end gap-2.5" role="img" aria-label="Money sent per day, last 7 days">
               {weeklySpending.map((d, i) => {
-                const isPeak = d.amount === maxDay;
+                const isPeak = d.amount === maxDay && d.amount > 0;
                 return (
                   <div key={i} className="flex flex-1 flex-col items-center gap-2">
                     <div className={`w-full rounded-lg ${isPeak ? "bg-lime" : "bg-line-2"}`} style={{ height: `${Math.max(10, (d.amount / maxDay) * 100)}px` }} />

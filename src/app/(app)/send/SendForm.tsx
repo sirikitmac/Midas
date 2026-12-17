@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import type { Contact, Wallet } from "@/lib/mock-data";
+import { useMemo, useRef, useState } from "react";
+import { findRecipient, sendMoney } from "@/app/actions";
+import type { Contact, Wallet } from "@/lib/types";
 import { cn, peso } from "@/lib/format";
 import { ArrowRight, Backspace, Check, ChevronDown, ChevronLeft } from "@/components/Icons";
 
@@ -15,19 +16,28 @@ const WALLET_SWATCH: Record<Wallet["theme"], string> = {
 
 type Props = { contacts: Contact[]; wallets: Wallet[]; initialContactId: string; initialAmount: number };
 
-export default function SendForm({ contacts, wallets, initialContactId, initialAmount }: Props) {
+const newKey = () => `send-${crypto.randomUUID()}`;
+
+export default function SendForm({ contacts: initialContacts, wallets, initialContactId, initialAmount }: Props) {
+  const [contacts, setContacts] = useState(initialContacts);
   // Amount is typed as a string like "1500.5" and converted to centavos.
   const [raw, setRaw] = useState(initialAmount ? String(initialAmount / 100) : "");
   const [contactId, setContactId] = useState(initialContactId);
-  const [walletId, setWalletId] = useState(wallets[0].id);
-  const [done, setDone] = useState(false);
+  const [walletId, setWalletId] = useState(wallets[0]?.id ?? "");
+  const [done, setDone] = useState<number | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [email, setEmail] = useState("");
+  const [finding, setFinding] = useState(false);
+  // One key per payment: a retry or double-click sends the same key, so it posts once.
+  const idempotencyKey = useRef(newKey());
 
-  const contact = contacts.find((c) => c.id === contactId)!;
-  const wallet = wallets.find((w) => w.id === walletId)!;
+  const contact = contacts.find((c) => c.id === contactId);
+  const wallet = wallets.find((w) => w.id === walletId);
   const centavos = useMemo(() => Math.round(Number(raw || "0") * 100), [raw]);
   const amt = peso(centavos);
-  const tooMuch = centavos > wallet.balance;
-  const canSend = centavos > 0 && !tooMuch;
+  const tooMuch = !!wallet && centavos > wallet.balance;
+  const canSend = centavos > 0 && !tooMuch && !!contact && !!wallet && !sending;
 
   function press(k: (typeof KEYS)[number]) {
     setRaw((r) => {
@@ -47,14 +57,40 @@ export default function SendForm({ contacts, wallets, initialContactId, initialA
   }
 
   async function send() {
-    if (!canSend) return;
-    // TODO(db): POST /api/transfers with an Idempotency-Key header.
-    // The server must lock both wallets (SELECT ... FOR UPDATE), check balance,
-    // write balanced ledger entries in ONE transaction, then COMMIT.
-    setDone(true);
+    if (!canSend || !contact || !wallet) return;
+    setSending(true);
+    setError("");
+    // The database locks both wallets, checks the balance and writes balanced ledger
+    // entries in one transaction (transfer() in db/migrations/002 and 011).
+    const result = await sendMoney({
+      fromWalletId: wallet.id,
+      toWalletId: contact.id,
+      amountCentavos: centavos,
+      idempotencyKey: idempotencyKey.current,
+    });
+    setSending(false);
+    if (result.ok) setDone(result.transactionId);
+    else setError(result.error);
   }
 
-  if (done) {
+  async function find(e: React.FormEvent) {
+    e.preventDefault();
+    setFinding(true);
+    setError("");
+    const r = await findRecipient(email);
+    setFinding(false);
+    if ("error" in r) return setError(r.error);
+    const initials = r.name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+    setContacts((cs) => (cs.some((c) => c.id === r.walletId) ? cs : [{ id: r.walletId, name: r.name, handle: email, initials, tone: "blue" }, ...cs]));
+    setContactId(r.walletId);
+    setEmail("");
+  }
+
+  if (!wallet) {
+    return <p className="mx-auto max-w-md py-20 text-center text-muted">You have no active wallet to send from.</p>;
+  }
+
+  if (done !== null && contact) {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-5 text-center">
         <div className="flex h-20 w-20 items-center justify-center rounded-full bg-lime text-ink">
@@ -63,11 +99,11 @@ export default function SendForm({ contacts, wallets, initialContactId, initialA
         <div>
           <div className="text-sm text-muted">Sent to {contact.name}</div>
           <div className="num mt-1 text-5xl font-semibold">{amt.text}</div>
-          <div className="mt-2 text-sm text-muted">From {wallet.name} · Ref MD-{Date.now().toString().slice(-8)}</div>
+          <div className="mt-2 text-sm text-muted">From {wallet.name} · Transaction #{done}</div>
         </div>
         <div className="flex w-full flex-col gap-2.5">
           <Link href="/dashboard" className="flex h-14 items-center justify-center rounded-full bg-blue font-semibold text-white">Back to home</Link>
-          <button type="button" onClick={() => { setDone(false); setRaw(""); }} className="h-14 rounded-full border border-[#33333B] font-medium">
+          <button type="button" onClick={() => { setDone(null); setRaw(""); idempotencyKey.current = newKey(); }} className="h-14 rounded-full border border-[#33333B] font-medium">
             Send again
           </button>
         </div>
@@ -107,6 +143,21 @@ export default function SendForm({ contacts, wallets, initialContactId, initialA
         ))}
       </div>
 
+      <form onSubmit={find} className="flex gap-2">
+        <label htmlFor="to-email" className="sr-only">Send to an email</label>
+        <input
+          id="to-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Or send to an email, e.g. juan@midas.test"
+          className="h-11 min-w-0 flex-1 rounded-full border border-line-2 bg-panel-2 px-4 text-sm outline-none placeholder:text-dim focus:border-blue-soft"
+        />
+        <button type="submit" disabled={finding || !email} className="h-11 rounded-full border border-line-2 px-4 text-sm font-medium disabled:opacity-50">
+          {finding ? "Finding…" : "Find"}
+        </button>
+      </form>
+
       {/* Amount */}
       <div className="py-2 text-center">
         <div className="text-[13px] text-muted">You&apos;re sending</div>
@@ -114,7 +165,9 @@ export default function SendForm({ contacts, wallets, initialContactId, initialA
           ₱{amt.whole}
           <span className="text-dim">.{raw.includes(".") ? (raw.split(".")[1] + "00").slice(0, 2) : "00"}</span>
         </div>
-        {tooMuch ? (
+        {error ? (
+          <div role="alert" className="mt-2 inline-flex rounded-full bg-[#2A1416] px-3 py-1.5 text-xs font-medium text-danger">{error}</div>
+        ) : tooMuch ? (
           <div className="mt-2 inline-flex rounded-full bg-[#2A1416] px-3 py-1.5 text-xs font-medium text-danger">Not enough balance in {wallet.name}</div>
         ) : (
           <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#1C2208] px-3 py-1.5 text-xs font-medium text-lime">
@@ -155,7 +208,7 @@ export default function SendForm({ contacts, wallets, initialContactId, initialA
         disabled={!canSend}
         className="flex h-14 items-center justify-center gap-2.5 rounded-full bg-blue text-base font-semibold text-white transition hover:bg-blue-soft disabled:cursor-not-allowed disabled:bg-line-2 disabled:text-muted"
       >
-        {centavos > 0 ? `Send ${amt.text}` : "Enter an amount"}
+        {sending ? "Sending…" : !contact ? "Choose who to send to" : centavos > 0 ? `Send ${amt.text}` : "Enter an amount"}
         <ArrowRight size={18} strokeWidth={2.2} />
       </button>
     </div>

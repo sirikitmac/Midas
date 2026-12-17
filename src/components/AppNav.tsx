@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Logo from "./Logo";
 import { Activity, Home, Logout, Shield, Transfer, User, Wallet } from "./Icons";
 import { cn } from "@/lib/format";
+import { logout } from "@/app/actions";
 
 const items = [
   { href: "/dashboard", label: "Home", icon: Home },
@@ -15,7 +16,7 @@ const items = [
 ];
 
 /** Desktop sidebar (lg and up). */
-export function Sidebar() {
+export function Sidebar({ name }: { name: string }) {
   const path = usePathname();
   return (
     <nav aria-label="Main" className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-7 border-r border-line px-5 py-7 lg:flex">
@@ -45,14 +46,16 @@ export function Sidebar() {
         <div className="flex flex-col gap-2 rounded-[18px] border border-[#1E1E24] bg-panel p-4">
           <div className="flex items-center gap-2 text-[13px] font-semibold">
             <span className="h-2 w-2 rounded-full bg-lime" />
-            Ledger verified
+            Tamper-evident ledger
           </div>
-          <p className="text-xs leading-relaxed text-muted">Hash chain intact · 18,204 entries · checked 2 min ago</p>
+          <p className="text-xs leading-relaxed text-muted">Every peso you move is recorded in a SHA-256 hash chain that is checked every hour.</p>
         </div>
-        <Link href="/login" className="flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-sm text-muted hover:bg-panel hover:text-fg">
-          <Logout size={18} />
-          Log out
-        </Link>
+        <form action={logout}>
+          <button type="submit" className="flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-sm text-muted hover:bg-panel hover:text-fg">
+            <Logout size={18} />
+            Log out <span className="truncate text-dim">· {name.split(" ")[0]}</span>
+          </button>
+        </form>
       </div>
     </nav>
   );
