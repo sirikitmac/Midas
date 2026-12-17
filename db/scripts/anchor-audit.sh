@@ -9,7 +9,7 @@
 #   docker exec -u postgres midas-db bash /scripts/anchor-audit.sh verify   check every saved anchor
 set -euo pipefail
 
-FILE=/backups/audit-anchors.log
+FILE="${BACKUP_DIR:-/backups}/audit-anchors.log"
 PSQL=(psql -X -v ON_ERROR_STOP=1 -At -d midas)
 
 if [ "${1:-}" = "verify" ]; then
