@@ -21,7 +21,8 @@ SET LOCAL session_replication_role = replica;
 -- Refuse to run twice.
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM users) THEN
+  -- The synthetic merchant and biller accounts from migration 013 don't count.
+  IF EXISTS (SELECT 1 FROM users WHERE email NOT LIKE '%@merchants.midas.test') THEN
     RAISE EXCEPTION 'Database already has users; seed only runs on an empty database';
   END IF;
 END $$;
